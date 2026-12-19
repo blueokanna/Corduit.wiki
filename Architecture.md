@@ -1,6 +1,6 @@
 # 架构（Architecture）
 
-Corduit 是一个单一 crate，内部按内聚模块组织，每个文件夹对应一个 `mod.rs`。
+Corduit 将配置导入、代理引擎、协议实现和平台接管放在同一个 crate 中。宿主可通过 Rust API、C ABI 或控制接口管理同一套运行状态。
 
 ## 模块结构
 
@@ -33,14 +33,27 @@ flowchart TB
     ENGINE --> ET["traffic_stats.rs<br/>流量统计"]
 ```
 
-## 与 courierust 的分工
+## 配置与解析器
 
-Corduit 只实现 courierust 有意不暴露的层；协议本身的编解码不在仓库内重复实现。
+[配置导入](../src/engine/config/import.rs) 将 JSON、YAML、TOML 和 RustBinary 统一为 NextJson 值，再校验出站、策略组、规则及订阅引用。YAML 保护层给映射键附加序号，并将锚点和引用记录在独立索引中。NextJson 原生 YAML 解码器构造值树后，导入器还原键名、检查重复项，再按预算展开已定义的别名。订阅预加载使用待安装配置的解析策略，不读写运行中的 DNS 快照。
+
+[引擎解析器](../src/dns/engine_resolver.rs) 在离线阶段编译 RecurseX 分域策略。拨号时先检查 IP 字面量，再按 DNS 标签匹配静态 hosts 和 `localhost` 子树。只有需要访问上游时才初始化解析器。不可达的分域组保留原有编号，避免请求落入其他组。
+
+[上游选择](../src/dns/address.rs) 由地址解析和 TUN 原生查询共用。一次双栈查询只选择一次分域策略，A 和 AAAA 共用同一组解析器。地址过滤和按国家或地区重试分别处理两族的应答。引擎与客户端监听器各自维护 RecurseX 缓存，SolidTCP 单独管理可反查的 Fake-IP 租约。
+
+启用持久化后，解析计划根据转发组、分域规则、静态映射、TTL 和信任锚生成缓存命名空间。重载先发布新解析器，在旧维护线程完成最后一次保存后再允许新实例恢复快照。磁盘操作期间不占用全局查找锁。独立监听器在 UDP 与 TCP 均绑定成功后启动维护线程，停止时等待服务循环退出，再关闭解析器并回收线程。
+
+[桌面路由](../src/netstack/route/desktop.rs) 先选择可用物理出口，再绑定出站套接字，最后安装排除路由与接管路由。每条变更在成功后记入日志。启动失败和正常关闭共用逆序撤销逻辑。Apple 扩展通过 [Packet Tunnel Provider](Apple-Packet-Tunnel.md) 管理系统网络设置，内核以会话 ID 隔离不同代次的报文队列。
+
+## 与 Courierust 的分工
+
+Courierust 处理 HTTP、常规 TLS、WebSocket，以及 gRPC 的 protobuf、元数据和状态码。Corduit 负责出口选择、Xray 增量分帧、协议专用握手和连接生命周期。
 
 ```mermaid
 flowchart LR
     subgraph CR["courierust（零依赖协议套件）"]
         H1["courierust_h1 / h2 / h3<br/>HTTP 分帧"]
+        GRPC["courierust_grpc<br/>protobuf · 元数据 · 状态码"]
         QP["courierust_h3::qpack<br/>QPACK 字段段"]
         WS["courierust_ws<br/>RFC 6455 会话"]
         TLSc["courierust_tls<br/>TLS 1.2/1.3 + X.509"]
@@ -59,6 +72,8 @@ flowchart LR
         NS["netstack/<br/>用户态 TCP/IP"]
     end
 
+    H1 --> OB
+    GRPC --> OB
     QC --> QRT
     TLSc --> T13 --> REAL
     WS --> WSM
@@ -66,14 +81,13 @@ flowchart LR
     POOL -.-> CT
 ```
 
-准则：**一个职责只保留一份实现**——第二套 RFC 6455 状态机、第二份 QPACK 编解码或第二份 base64 都是缺陷。
+指定解析器的订阅下载先完成双栈拨号，再将已连接套接字交给 Courierust HTTP/1.1。常规直连下载可使用连接池和 HTTP/2。两条路径共享重定向及正文大小限制。
 
 ## 同步并发模型
 
 Corduit 没有 async runtime。并发是分层的，每一层只做它擅长的事：
 
-1. **短任务**（DNS 查询、控制面、周期刷新、定时器回调）跑在 courierust 的
-   work-stealing 线程池上（每 worker 私有 LIFO、全局 FIFO、跨 worker 偷取、空闲零 CPU）。
+1. **短任务**可提交给 Courierust 的工作窃取线程池。拨号解析使用[独立的阻塞工作线程](../src/common/socket.rs)，优先复用空闲线程。进程最多保留 4 个空闲解析线程，空闲 3 秒后退出。双栈查询并行发送 A 和 AAAA，无法启动辅助线程时按序查询。
 2. **长连接中继**跑在专用线程上（每连接一条复制线程 + 连接线程自身各管一个方向、带半关闭），
    由监听器的连接配额限制并发数，避免中继饿死握手容量。
 3. **accept 循环**每个监听器一条专用线程；接到的 socket 由 courierust 的
@@ -82,6 +96,12 @@ Corduit 没有 async runtime。并发是分层的，每一层只做它擅长的�
 
 阻塞由 socket 超时（`SO_RCVTIMEO` / `SO_SNDTIMEO`）约束：`WouldBlock`/`TimedOut` 即
 “暂时无事”，循环在两次操作之间检查 `CancellationToken`。
+
+### SolidTCP 的流量控制
+
+[SolidTCP 中继](../src/netstack/solidtcp/stack/tcp_relay.rs) 用非阻塞套接字轮询，每个工作线程最多管理 32 条连接。某条连接暂时不可写时，未写完的数据留在该连接的有界队列中，同组其他连接仍可继续转发。
+
+[连接状态机](../src/netstack/solidtcp/tcp.rs) 在上传队列从空变为非空、连接状态变化或应答需要继续处理时唤醒中继。同一报文只触发一次通知。纯重复 ACK 不会唤醒空闲中继。窗口重开、待发送数据、重传计时和 FIN 仍由[发送队列](../src/netstack/solidtcp/send.rs)跟踪。等待完整 DNS 消息或协议前缀的线程会收到后续分片通知。
 
 ## 一个分发表，三种传输
 
@@ -94,17 +114,23 @@ flowchart LR
         WS["WebSocket /ws?token=..."]
         RUST["api::*<br/>(Rust 直接调用)"]
     end
-    DISPATCH["rpc::dispatch(method, args)<br/>参数全部在边界校验"]
+    TRUSTED["dispatch_trusted"]
+    WEB["dispatch"]
+    DISPATCH["dispatch_with_context<br/>检查调用权限和参数"]
+    API["api::*"]
     ENGINE["引擎各模块"]
-    CA --> DISPATCH
-    CB --> DISPATCH
-    HTTP --> DISPATCH
-    WS --> DISPATCH
-    RUST --> DISPATCH
-    DISPATCH --> ENGINE
+    CA --> TRUSTED
+    CB --> TRUSTED
+    HTTP --> WEB
+    WS --> WEB
+    TRUSTED --> DISPATCH
+    WEB --> DISPATCH
+    DISPATCH --> API
+    RUST --> API
+    API --> ENGINE
 ```
 
-设计要点：**所有传输共享同一个分发表**，新增一个方法只需改 `rpc/mod.rs` 的 `dispatch` 一处，FFI/HTTP/WS/Rust 全部自动可用；`CORDUIT_METHODS` 常量让客户端可以动态发现支持的方法。
+FFI 和网络请求复用[分发表](../src/rpc/mod.rs)。网络入口拒绝操作进程内 VPN 描述符和套接字保护回调。Rust 宿主可直接调用类型化 API。扩展接口时须同步更新分发表、`CORDUIT_METHODS` 及[方法参考](Methods-Reference.md)。
 
 ## 一次请求的生命周期
 
@@ -112,16 +138,16 @@ flowchart LR
 sequenceDiagram
     participant Client as 客户端（curl / JS / Dart / Rust）
     participant T as 传输层（FFI / HTTP / WS）
-    participant D as rpc::dispatch
+    participant D as rpc::dispatch_with_context
     participant A as api::*
     participant E as 引擎（Corduit / ProxyManager）
 
-    Client->>T: {"method":"start_corduit","params":{"config_json":"..."}}
-    T->>D: 反序列化 + 鉴权（FFI 走 rustbinary，HTTP/WS 走 JSON + token）
-    D->>A: 校验参数类型（Args::string/u16/...）
-    A->>E: 调用类型化 API
-    E-->>A: Result<T>
-    A-->>D: nextjson::to_value(result)
+    Client->>T: {"method":"get_dns_stats"}
+    T->>D: FFI 解码 JSON 或 RustBinary，网络入口校验 token 并解码 JSON
+    D->>A: 验证调用权限和参数，调用 get_dns_stats
+    A->>E: 读取当前解析器的计数器快照
+    E-->>A: 可用的解析统计
+    A-->>D: DnsStatsDto
     D-->>T: Ok(Value) / Err(String)
     T-->>Client: {"code":0,"data":...} 或 {"code":1,"error":"..."}
 ```
@@ -162,7 +188,7 @@ sequenceDiagram
 
 运行中的监听器可能需要复用旧端口，重新绑定期间接入会短暂中断。新监听器的连接处理线程会等待出站、路由和配置全部就绪。若启动失败，等待中的连接会关闭。已经开始转发的连接不参与这次切换。
 
-ProviderUpdater 在 `Corduit::start` 时启动、`stop` 时停止，默认 60 秒 tick，按各自 `interval` 刷新订阅/规则并跑健康检查（见 [Rules](Rules#6-后台-providerupdater)）。
+`ProviderUpdater` 随引擎启动和停止，默认每 60 秒检查一次任务，按各自的 `interval` 刷新节点与规则并执行健康检查。详见[后台调度](Rules.md#6-后台-providerupdater)。
 
 ## no_std 核心
 
@@ -197,7 +223,7 @@ flowchart LR
     INBOUND --> V5
 ```
 
-详细说明见 [Security](Security)。
+详细说明见[安全模型](Security.md)。
 
 ## no_std 边界
 
