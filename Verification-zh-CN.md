@@ -14,7 +14,9 @@ cargo test --locked --no-default-features --features std --lib engine::config::v
 cargo test --locked --all-features --lib engine::config::
 cargo test --locked --no-default-features --features quic --lib outbound::quic_session::
 cargo test --locked --all-features --test connection_dns
+cargo test --locked --all-features --test udp_network_generation --test dns_socket_factory
 cargo test --locked --all-features --test http_forwarding
+cargo test --locked --all-features --lib -- shared_direct_reader udp_reply_uses_the_pinned_datagram_port
 cargo test --locked --all-features --lib -- live_listener_ live_refresh_ shared_trusted_code_ named_scripts_ wasm_rewrites_request_
 cargo test --locked --all-features --lib native_dial_and_selection_keep_their_instance_across_reload
 cargo test --locked --all-features --lib ordinary_connect_returns_one_reply_after_dial_or_rejection
@@ -29,6 +31,8 @@ cargo test --locked --all-features --lib inbound::mitm::policy::tests
 [模块测试](https://github.com/blueokanna/Corduit/blob/main/tests/module_layers.rs)扫描平台与特性分支中的导入、重导出和限定路径，禁止 `engine::config` 反向引用 `inbound`、`outbound`、`routing` 或 `script`。扫描不展开过程宏。仅启用 `std` 时，同一组合法的服务器参数应通过 CONNECT-UDP 校验，切换成 CONNECT-IP 后应明确提示缺少 `ip-tunnel`。全特性测试还检查 ShadowTLS 版本、证书校验开关的别名和每个候选握手域名。
 
 `connection_dns` 让两个解析器为 `shared.test` 返回不同地址。重载或停止一个引擎后，另一个引擎的连接和 DNS 策略应保持有效。选择器测试给两个实例创建同名组，切换其中一个实例的选择后检查实际 UDP 能力。
+
+自定义 Courierust 套接字工厂应在首次启动解析器或出站会话前安装。Corduit 会保留[已有工厂](https://github.com/blueokanna/Corduit/blob/main/tests/dns_socket_factory.rs)。[独立进程测试](https://github.com/blueokanna/Corduit/blob/main/tests/udp_network_generation.rs)先建立 UDP 映射，再初始化 DNS，确认原端口仍可用。随后模拟网络切换，验证旧映射失效并丢弃迟到回复。
 
 动态 DNS 测试在同一条 TCP 连接和 UDP 上切换上游，检查刷新失败后是否保留原索引，以及规则变化前后尚未完成的查询是否隔离。订阅下载使用待启用配置的域名提供器。TLS 路由测试核对请求方法、源地址、改写后的 URL 与 User-Agent，并检查实际命中次数。
 
@@ -89,6 +93,8 @@ cargo test --locked --all-features --test transport_interop -- --ignored --exact
 
 固定版本的 sing-box 测试对 Hysteria v1、Hysteria2 和 TUIC v5 分别验证 IPv4 和 IPv6 的 QUIC 外层、TCP 和 UDP 目标，以及 HTTP CONNECT 第二跳。Hysteria2 另行检查网络切换后的旧关联回收。测试 TUIC v4 时，将 `CORDUIT_TUIC_V4` 指向 tuic-server 0.8.5，选择 `reference_server_tuic_v4_roundtrip`。该服务端在 Windows 上使用 IPv6 回环 UDP 目标。两个版本的 TUIC 均测试 `native` 和 `quic`。凭据错误时，目标端不得收到连接。[QUIC 测试](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/quic_interop.rs)
 
+Windows CI 校验发行文件摘要，在回环上分别运行 [TUIC v4](https://github.com/tuic-protocol/tuic/releases/tag/0.8.5)、[TUIC v5](https://github.com/tuic-protocol/tuic/releases/tag/tuic-server-1.0.0)、Hysteria2 和 ShadowQUIC 独立服务端。每项用例使用新测试进程，ShadowQUIC 先建立 UDP 关联再测试 TCP。复测 TUIC v5 时，将 `CORDUIT_TUIC_V5` 指向 tuic-server 1.0.0，选择 `reference_server_tuic_roundtrip`。[CI](https://github.com/blueokanna/Corduit/blob/main/.github/workflows/ci.yml) 检查四项用例是否全部执行并通过，过滤器未命中也会失败。
+
 核对 [ShadowQUIC 0.4.16](https://github.com/spongebob888/shadowquic/releases/tag/v0.4.16) 对应平台的发布文件摘要，将 `CORDUIT_SHADOWQUIC` 指向可执行文件。执行 `cargo test --locked --all-features --lib -- --ignored --exact engine::outbound::shadowquic::tests::reference_server_tcp_udp_and_authentication`，确认实际运行一项测试。[该用例](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/shadowquic/tests.rs)检查 TCP 双向收发、访问同一目标的两条独立 UDP 映射、每次请求的两份应答及错误口令拒绝。认证失败后缓存应为空。
 
 在 `f13b8e2` 上，Hysteria2 `v2.9.0` 和 ShadowQUIC `v0.4.16` 的 Windows x64 独立服务端均通过各自的精确测试用例。复测 Hysteria2 时，将 `CORDUIT_HYSTERIA_V2` 指向服务端，并选择 `engine::outbound::quic_interop::tcp::reference_server_v2_roundtrip`。Concord `v0.1.1+3` 也通过了 `concord_shadowsocks`。[Hysteria2 发行版](https://github.com/HyNetworks/hysteria/releases/tag/app%2Fv2.9.0) · [ShadowQUIC 发行版](https://github.com/spongebob888/shadowquic/releases/tag/v0.4.16)
@@ -124,6 +130,14 @@ Linux 验收脚本在同一隔离网络命名空间启动 OpenVPN 2.6。OpenVPN 
 使用其他独立服务端时，设置 `CORDUIT_OPENVPN_SERVER`、`CORDUIT_OPENVPN_PORT`、`CORDUIT_OPENVPN_UDP_ECHO` 和 `CORDUIT_OPENVPN_HTTP_URL`。其余节点字段采用相同前缀，字段名转为大写，连字符换成下划线，例如 `CORDUIT_OPENVPN_TLS_CRYPT`。执行 `cargo test --locked --features ip-tunnel --lib openvpn_26_external_peer -- --ignored`。[节点配置](https://github.com/blueokanna/Corduit/wiki/Transports-zh-CN#openvpn-控制通道)
 
 ### SOCKS5 回环测量
+
+套接字初始化修复后，`18ac269` 与 Concord `v0.1.1+3` 在 Windows x64 的 IPv4 回环上完成了 [64 次测量](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-25-network.txt)。UDP 吞吐中位数为每秒 30,716.70 对 29,340.25 次请求。TCP 全双工八轮均较快，八路下载有六轮较慢，中位数为 4,316.70 对 6,098.05 MiB/s。脚本建连回显 P50 中位数为 457.05 对 1,092.40 µs。第六轮 Corduit 原生规则 P99 达到 14,767.0 µs，原始计时无法定位延迟来源。[中位数与配对差范围](https://github.com/blueokanna/Corduit/wiki/Performance#网络初始化修复后的回环对照)
+
+另行诊断时，给[对照脚本](https://github.com/blueokanna/Corduit/blob/main/scripts/compare-relay.ps1)传入 `-RouteRules -TraceStages`，可查看总耗时位于 P99 和最大值的两条连接各自的 TCP 建连、SOCKS5 方法协商、CONNECT 请求至应答、回显与关闭耗时。`-ConcordOnly -TraceStages` 记录八路下载从同一起点到各路完成的时间。单位均为纳秒。额外计时会影响测量，脚本将诊断与 `-Record` 分开执行。
+
+[UDP 复测](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-25-grouped-udp.txt)使用同一份驱动对照 `d46d1f6`、`dce417a` 和 Concord `v0.1.1+3`，六种顺序各运行两次。吞吐中位数分别为每秒 31,467.70、27,812.60 和 29,921.50 次请求。共享读取线程版 12 轮均快于原版，11 轮快于 Concord。批次 P99 中位数分别为 334.45、379.80 和 363.95 µs。代理 CPU 时间中位数从每轮 204 增至 218.5 ms，低于 Concord 的 328.5 ms。结果仅覆盖 Windows x64 的 IPv4 回环直连。
+
+复测时，给[对照脚本](https://github.com/blueokanna/Corduit/blob/main/scripts/compare-relay.ps1)指定 `-Driver` 和 `-Assets`，再传入 `-Socks5Udp -UdpBaseline <previous.exe> -ConcordVersion 0.1.1+3 -Rounds 12`。将输出保存为 ASCII 文本，用 `python scripts/summarize_relay.py <log> --udp-baseline` 校验。[中位数与配对差](https://github.com/blueokanna/Corduit/wiki/Performance#direct-udp-共享读取线程复测)
 
 `dce417a` 分别对照 Concord `v0.1.1+3` 和 `v0.1.0+3`，每版各测八轮 TCP、UDP 和四种路由组合。[Windows x64 原始记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-25-policies.txt)包含程序摘要和 128 次测量。复测时给[对照脚本](https://github.com/blueokanna/Corduit/blob/main/scripts/compare-relay.ps1)传入 `-ConcordVersion 0.1.1+3 -Rounds 8 -Record -RouteRules`，将结果保存为 ASCII 文本。用 `python scripts/summarize_relay.py <log> --require-routes` 核验每轮数据并计算中位数和配对差。
 
@@ -167,9 +181,9 @@ Linux CI 使用 Clang 和 compiler-rt 分别执行三个目标。每周任务更
 - [WebAssembly](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/wasm_transform.rs)将原始模块和变异函数体交给内核解码器。用独立的 Rust 模型核对整数表达式、内存填充、重叠复制与非对齐读取。另用 16 个槽位的函数表模型核对初始化、增长、空引用和修改后的间接调用。执行期间限制内存和指令预算，禁止宿主导入。
 - [报文](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/wire_packets.rs)比对 SOCKS 与 UoT 地址的流式和切片解码结果，检查 STUN 规范化及双栈 TCP、UDP 报文。SIP022 明文头与独立流式解析结果比对，重放窗口与包号列表逐项核对。另行比对 SSTP 流式和整帧解码结果，核对控制属性和 PPP 编解码往返。生成的报文覆盖 IPv6 原子分片、截断和负载篡改。普通 IPv6 UDP 报文必须携带非零校验和。
 
-[执行脚本](https://github.com/blueokanna/Corduit/blob/main/scripts/fuzz_profiles.py)检查 LLVM 边覆盖率计数器、非零覆盖率和实际完成次数。语料和失败输入分别存放在 `target/profile-fuzz`、`target/wasm-fuzz` 与 `target/wire-fuzz`。用 `--work` 设置独立目录，用 `--runs` 增加次数。`CLANG` 指定编译器，`CORDUIT_LIBFUZZER` 指定运行库归档路径。Windows x64 的 MSVC 构建会自动查找 `clang_rt.asan_dynamic_runtime_thunk-x86_64.lib` 来链接计数器边界，可用 `--runtime` 覆盖路径。AddressSanitizer 需要另行插桩。语料库不得包含生产凭据。
+[执行脚本](https://github.com/blueokanna/Corduit/blob/main/scripts/fuzz_profiles.py)要求 LLVM 计数器与 PC 表项数一致、最终覆盖计数非零，且实际完成次数达到目标。语料和失败输入分别存放在 `target/profile-fuzz`、`target/wasm-fuzz` 与 `target/wire-fuzz`。用 `--work` 设置独立目录，用 `--runs` 增加次数。`CLANG` 指定编译器，`CORDUIT_LIBFUZZER` 指定运行库归档路径。Windows x64 的 MSVC 构建会自动查找 `clang_rt.asan_dynamic_runtime_thunk-x86_64.lib` 来链接计数器边界，可用 `--runtime` 覆盖路径。AddressSanitizer 需要另行插桩。语料库不得包含生产凭据。
 
-Windows x64 使用种子 `20261225` 完成了 50,000 次配置、100,000 次 WebAssembly 和 1,000,000 次报文测试。LLVM 覆盖计数分别为 11,685、4,851 和 1,224。三个测试程序的计数器数量均与 PC 表项数一致。覆盖计数受构建和语料影响。
+在 Windows x64 上，`18ac269` 使用种子 `20261225` 和新建语料库完成了 50,000 次配置、100,000 次 WebAssembly 和 1,000,000 次报文测试。LLVM 覆盖计数依次为 11,767、4,892 和 1,225。三个程序的计数器数量与各自的 PC 表项数一致，依次为 88,969、184,771 和 2,888。计数受构建和语料影响。
 
 ## 兼容范围与设备验收
 
