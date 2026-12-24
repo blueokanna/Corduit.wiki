@@ -6,7 +6,7 @@
 
 ### 按层构建域名索引
 
-2026-12-20 在 Windows 11 x64 10.0.26300、Intel Core i7-11850H 和 Rust 1.97.0 上，使用默认特性编译两份[规则集基准](../benches/rule_provider.rs)。两份源码都逐条读取文本，仅 `src/engine/ruleset/succinct.rs` 不同。A 保存已遍历的所有节点。B 只将待处理的键区间放进队列，直接计算每个节点的位图终止位，生成 rank/select 索引前释放队列与键。[逐轮记录、源码与程序摘要](../benches/rule-index-windows-x64-2026-12-20.txt)
+2026-12-20 在 Windows 11 x64 10.0.26300、Intel Core i7-11850H 和 Rust 1.97.0 上，使用默认特性编译两份[规则集基准](https://github.com/blueokanna/Corduit/blob/main/benches/rule_provider.rs)。两份源码都逐条读取文本，仅 `src/engine/ruleset/succinct.rs` 不同。A 保存已遍历的所有节点。B 只将待处理的键区间放进队列，直接计算每个节点的位图终止位，生成 rank/select 索引前释放队列与键。[逐轮记录、源码与程序摘要](https://github.com/blueokanna/Corduit/blob/main/benches/rule-index-windows-x64-2026-12-20.txt)
 
 | 后缀数 | 四轮中位数 | A 保留全部节点 | B 按层处理 |
 | ---: | --- | ---: | ---: |
@@ -21,7 +21,7 @@
 
 ### 逐条读取文本
 
-2026-12-20 在 Windows 11 x64 10.0.26300、Intel Core i7-11850H 和 Rust 1.97.0 上运行 `cargo bench --locked --bench rule_provider`。基线为 `2faf13d` 加入同一基准程序后的构建，两组使用相同的 Cargo 默认特性。每轮交替启动两个独立进程，加载 300,000 条合成域名后缀，然后执行 100,000 次交替命中与未命中的匹配。六个进程均命中 50,000 次。峰值工作集为 Windows 记录的进程驻留峰值。 [逐轮记录与可执行文件校验值](../benches/rule-provider-windows-x64-2026-12-20.txt)
+2026-12-20 在 Windows 11 x64 10.0.26300、Intel Core i7-11850H 和 Rust 1.97.0 上运行 `cargo bench --locked --bench rule_provider`。基线为 `2faf13d` 加入同一基准程序后的构建，两组使用相同的 Cargo 默认特性。每轮交替启动两个独立进程，加载 300,000 条合成域名后缀，然后执行 100,000 次交替命中与未命中的匹配。六个进程均命中 50,000 次。峰值工作集为 Windows 记录的进程驻留峰值。 [逐轮记录与可执行文件校验值](https://github.com/blueokanna/Corduit/blob/main/benches/rule-provider-windows-x64-2026-12-20.txt)
 
 | 指标，中位数 | 基线 | 逐条构建索引 |
 | --- | ---: | ---: |
@@ -33,7 +33,7 @@
 
 ## MMDB 共享读取
 
-2026-12-20 在 Windows 11 x64 10.0.26300、Intel Core i7-11850H 上，使用 Rust 1.97.0 和 Cargo 默认特性编译同一个[基准程序](../benches/geo_database.rs)。每个进程依次打开两次 ArcadiaPlus 的 `Country.mmdb`（7,903,639 字节），直到记录进程峰值工作集后才释放两个读者。A 分别通过 `std::fs::read` 和 `load_from_bytes` 加载两份独立缓冲区。B 两次调用 `load_from_file`，第二次以 32 KiB 为单位核对同一路径的文件内容。[数据库、程序与源码摘要及原始样本](../benches/geo-database-windows-x64-2026-12-20.txt)
+2026-12-20 在 Windows 11 x64 10.0.26300、Intel Core i7-11850H 上，使用 Rust 1.97.0 和 Cargo 默认特性编译同一个[基准程序](https://github.com/blueokanna/Corduit/blob/main/benches/geo_database.rs)。每个进程依次打开两次 ArcadiaPlus 的 `Country.mmdb`（7,903,639 字节），直到记录进程峰值工作集后才释放两个读者。A 分别通过 `std::fs::read` 和 `load_from_bytes` 加载两份独立缓冲区。B 两次调用 `load_from_file`，第二次以 32 KiB 为单位核对同一路径的文件内容。[数据库、程序与源码摘要及原始样本](https://github.com/blueokanna/Corduit/blob/main/benches/geo-database-windows-x64-2026-12-20.txt)
 
 | 四轮中位数（最小值至最大值） | A 独立分配 | B 共享原始字节 |
 | --- | ---: | ---: |
@@ -46,7 +46,7 @@
 
 ## MASQUE HTTP/3 数据报回环
 
-2026-12-20 在 Windows x64 上使用 Rust 1.97.0 构建两份 Corduit 0.4.8 全特性 Release 测试程序。两份源码只在 QUIC 发送通知的初始化处不同。A 使用 `DriverWake::default()`，靠 10 ms 接收超时回退处理写入。B 使用 `DriverWake::new()`，等待网络输入、回环通知或协议定时器。两组使用相同的 QUIC 换钥实现，均通过 13 项定向测试。[程序摘要、逐轮结果与 1,600 个原始样本](../benches/masque-http3-udp-windows-x64-2026-12-20.txt)
+2026-12-20 在 Windows x64 上使用 Rust 1.97.0 构建两份 Corduit 0.4.8 全特性 Release 测试程序。两份源码只在 QUIC 发送通知的初始化处不同。A 使用 `DriverWake::default()`，靠 10 ms 接收超时回退处理写入。B 使用 `DriverWake::new()`，等待网络输入、回环通知或协议定时器。两组使用相同的 QUIC 换钥实现，均通过 13 项定向测试。[程序摘要、逐轮结果与 1,600 个原始样本](https://github.com/blueokanna/Corduit/blob/main/benches/masque-http3-udp-windows-x64-2026-12-20.txt)
 
 | 四轮分位数的中位数 | A 接收超时 | B 事件唤醒 |
 | --- | ---: | ---: |
@@ -58,7 +58,7 @@
 
 独立的互通用例还验证了证书拒绝、零长度报文、一次请求两次回复、1,150 字节送达、1,151 与 2,400 字节拒绝，以及同一 UDP 映射在 quic-go v0.67.0 首次换钥前后连续完成 220 次往返。早期构建在换钥时中断，未纳入对照。当前主机有并行编译任务，B 的单轮 P99 为 7.1170–57.3388 ms。这组数据只描述本机已建立的单关联，未测公网延迟、并发吞吐、CPU 或功耗。
 
-复测当前构建时将 `CORDUIT_MASQUE_GO` 指向 masque-go v0.7.0 的 `cmd/proxy` 可执行文件。[测试程序](../src/engine/outbound/quic_interop.rs)自行创建本地测试证书和回环目标。
+复测当前构建时将 `CORDUIT_MASQUE_GO` 指向 masque-go v0.7.0 的 `cmd/proxy` 可执行文件。[测试程序](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/quic_interop.rs)自行创建本地测试证书和回环目标。
 
 ```sh
 cargo test --release --locked --all-features --lib -- reference_server_masque_http3_datagrams measure_masque_http3_datagrams --ignored --nocapture --test-threads=1
@@ -66,7 +66,7 @@ cargo test --release --locked --all-features --lib -- reference_server_masque_ht
 
 ## WireGuard UDP 加密回环
 
-2026-12-20 在 Windows x64、Rust 1.97.0 上对比 Corduit 0.4.8 的两次默认特性 Release 构建。两组均启用批量接收。A 使用 5 ms 套接字接收超时。B 同时等待隧道报文、应用写入通知和 IP 栈定时器。两组按 `ABBAABBA` 顺序各运行四次，每次启动独立测试进程。[逐轮数据及测试程序 SHA-256](../benches/wireguard-udp-windows-x64-2026-12-20.txt)
+2026-12-20 在 Windows x64、Rust 1.97.0 上对比 Corduit 0.4.8 的两次默认特性 Release 构建。两组均启用批量接收。A 使用 5 ms 套接字接收超时。B 同时等待隧道报文、应用写入通知和 IP 栈定时器。两组按 `ABBAABBA` 顺序各运行四次，每次启动独立测试进程。[逐轮数据及测试程序 SHA-256](https://github.com/blueokanna/Corduit/blob/main/benches/wireguard-udp-windows-x64-2026-12-20.txt)
 
 | 每轮分位数的中位数 | A 接收超时 | B 事件唤醒 |
 | --- | ---: | ---: |
@@ -74,39 +74,82 @@ cargo test --release --locked --all-features --lib -- reference_server_masque_ht
 | P95 | 16,708.95 µs | 186.90 µs |
 | P99 | 18,296.60 µs | 456.45 µs |
 
-复测当前构建可运行 `cargo test --release --locked --lib wireguard_udp_round_trip_benchmark -- --ignored --nocapture --test-threads=1`。[测试程序](../src/engine/outbound/ip_stack/wireguard_tests.rs)在同一进程中创建两个用户态 IP 栈和 IPv4 回环套接字，内层 MTU 为 1420。单个 UDP 关联预热 32 次，随后逐次发送并校验 512 个含序号的 256 字节报文。往返时间从调用 `udp_submit` 前算到验证回包后，包含加解密、两端协议栈、线程调度和回显，排除握手与 DNS。
+复测当前构建可运行 `cargo test --release --locked --lib wireguard_udp_round_trip_benchmark -- --ignored --nocapture --test-threads=1`。[测试程序](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/ip_stack/wireguard_tests.rs)在同一进程中创建两个用户态 IP 栈和 IPv4 回环套接字，内层 MTU 为 1420。单个 UDP 关联预热 32 次，随后逐次发送并校验 512 个含序号的 256 字节报文。往返时间从调用 `udp_submit` 前算到验证回包后，包含加解密、两端协议栈、线程调度和回显，排除握手与 DNS。
 
 Windows 上的接收超时受定时器粒度和调度影响。B 的单轮 P99 在 213.2–1,236.6 µs 之间。测试期间宿主机另有 Android 构建任务。本批只测量本机串行往返，未测公网延迟、并发吞吐、CPU 占用或功耗。
 
 ## WireGuard TCP 加密回环
 
-2026-12-20 在 Windows x64 使用 Rust 1.97.0、Corduit 0.4.8 默认特性 Release 构建和独立的 sing-box 1.14.10 对端。每轮重新启动两个进程并建立带预共享密钥的 IPv4 隧道。对端只将测试目标转发至本机回环监听器。[五轮原始数据及两个程序的 SHA-256](../benches/wireguard-tcp-windows-x64-2026-12-20.txt)
+2026-12-20 在 Windows x64 使用 Rust 1.97.0、Corduit 0.4.8 默认特性 Release 构建和独立的 sing-box 1.14.10 对端。每轮重新启动两个进程并建立带预共享密钥的 IPv4 隧道。对端只将测试目标转发至本机回环监听器。[五轮原始数据及两个程序的 SHA-256](https://github.com/blueokanna/Corduit/blob/main/benches/wireguard-tcp-windows-x64-2026-12-20.txt)
 
 | 方向 | 应用载荷速率中位数 | 五轮范围 | 测试进程 CPU 时间中位数 |
 | --- | ---: | ---: | ---: |
 | 上传 | 69.68 MiB/s | 58.61–70.46 MiB/s | 328.125 ms |
 | 下载 | 98.49 MiB/s | 94.95–101.48 MiB/s | 218.750 ms |
 
-[测试程序](../src/engine/outbound/ip_stack/wireguard_tests.rs)在同一条内层 TCP 连接上双向各预热 8 个 32 KiB 块，再依次上传和下载各 512 块（16 MiB）。每个方向从启动传输线程前计时至接收端验证全部序号和内容、发送线程退出。Windows `GetProcessTimes` 统计测试进程所有线程的用户态和内核态时间，包含 Corduit、目标套接字和数据校验，不含独立对端。多线程 CPU 时间可以高于实际耗时。测试期间宿主机还有其他构建任务。这组数据只反映单条本机连接，未测公网带宽、并发容量或功耗。
+[测试程序](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/ip_stack/wireguard_tests.rs)在同一条内层 TCP 连接上双向各预热 8 个 32 KiB 块，再依次上传和下载各 512 块（16 MiB）。每个方向从启动传输线程前计时至接收端验证全部序号和内容、发送线程退出。Windows `GetProcessTimes` 统计测试进程所有线程的用户态和内核态时间，包含 Corduit、目标套接字和数据校验，不含独立对端。多线程 CPU 时间可以高于实际耗时。测试期间宿主机还有其他构建任务。这组数据只反映单条本机连接，未测公网带宽、并发容量或功耗。
 
 复测时将 `CORDUIT_SING_BOX` 设为启用 WireGuard 和 gVisor 的 sing-box 可执行文件路径，运行 `cargo test --release --locked --lib wireguard_tcp_bulk_benchmark -- --ignored --nocapture --test-threads=1`。每轮两项速率分别按 16 MiB 除以实际秒数计算，再按方向取中位数。
+
+## SOCKS5 UDP 多客户端回环
+
+2026-12-24 在 Windows 11 x64 10.0.26300、Intel Core i7-11850H、Rust 1.100.1 上，使用 Corduit 0.4.9 工作树的默认特性 Release 构建。该次构建早于 OpenVPN 控制通道保护改动。[逐轮记录和程序摘要](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-24-socks5-udp.txt)可用于核对测量版本。
+
+执行 `cargo bench --locked --bench relay -- --socks5-udp`。[驱动](https://github.com/blueokanna/Corduit/blob/main/benches/relay/udp.rs)在独立子进程中启动 SOCKS5 入口并直连 IPv4 回环目标。8 个客户端分别保持控制连接，每批各发送一份 256 字节报文，按批交替访问两个目标。目标端核对源端口互相隔离且保持稳定，再按客户端逆序发送两轮应答。驱动逐份核对来源、批次、客户端、应答编号和完整负载。
+
+每轮预热 32 批，再计时 512 批。五轮均完整收到每轮 4,096 次请求对应的 8,192 份回复。下表列出五轮测量的中位数。整批计时从第一份请求发送前开始，到第 16 份回复校验完毕为止，包含驱动开销。内存仅对代理进程采样。
+
+| 指标 | 中位数 |
+| --- | ---: |
+| 完成请求数 | 23,733.9 次/秒 |
+| 每批完成时间 P50 / P95 / P99 | 333.0 / 383.5 / 427.6 µs |
+| 每轮代理进程 CPU 时间 | 391 ms |
+| 计时结束时工作集 | 11.69 MiB |
+| 计时结束时私有提交量 | 4.22 MiB |
+| 关闭客户端 4 秒后私有提交量 | 2.82 MiB |
+
+共享主机上的这组数据只覆盖指定负载。批次耗时不能换算为单包 RTT，离散采样无法反映峰值内存，也未测量跨主机丢包和其他内核的相对性能。
+
+## SOCKS5 UDP 配对测量
+
+2026-12-24 在上述 Windows 主机上，用 Corduit 0.4.9 默认特性 Release 构建和 Concord **v0.1.0+3** 做了两组独立测量。每组 12 轮，奇数轮先运行 Corduit，偶数轮先运行 Concord。每次启动新的代理进程，使用同一组内相同的 Rust 驱动和上述 256 字节负载。两组共 48 次测量，全部完成。每组每个内核校验了 49,152 次计时请求和 98,304 份回复。[逐轮数据、程序摘要和启动记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-24-socks5-udp-paired.txt)
+
+第一组中，Corduit 每个请求均交给工作线程，吞吐中位数为 29,625.40 次/秒，Concord 为 31,153.25 次/秒。配对差中位数为 −1,810.50 次/秒，区间为 [−2,933.00, −1,450.30]。第二组中，Corduit 在直连模式下对空闲关联的已有 IP 映射尝试非阻塞发送，省去一次负载复制和工作线程唤醒。以下是第二组结果。
+
+| 指标 | Corduit 中位数 | Concord 中位数 | 配对差中位数 | 配对差区间 |
+| --- | ---: | ---: | ---: | ---: |
+| 完成请求数（次/秒） | 35,105.50 | 34,321.50 | +427.80 | [−1,067.70, +2,549.10] |
+| 整批 P50（µs） | 220.75 | 223.70 | −2.00 | [−10.20, +5.20] |
+| 整批 P95（µs） | 267.45 | 294.30 | −25.40 | [−57.10, +1.50] |
+| 整批 P99（µs） | 320.35 | 370.55 | −42.85 | [−88.30, −23.50] |
+| 代理 CPU 时间（ms/轮） | 156.00 | 257.50 | −109.00 | [−171.00, −32.00] |
+| 计时结束工作集（MiB） | 11.21 | 18.71 | −7.49 | [−7.58, −7.39] |
+| 计时结束私有提交量（MiB） | 3.83 | 6.20 | −2.35 | [−2.43, −2.25] |
+| 关闭 4 秒后私有提交量（MiB） | 2.42 | 6.20 | −3.76 | [−3.85, −3.68] |
+
+每轮的 P50、P95、P99 分别取 512 批耗时升序排列后的第 256、487、507 项。表中先按轮计算 Corduit 减 Concord，再将 12 个差值排序，取第 6、7 项的均值为配对差中位数，取第 3、10 项为区间端点。在各轮独立且差值来自连续分布的假设下，双侧符号检验给出的中位数置信区间覆盖率约为 96.14%。共享主机的调度、CPU 计时精度和轮间相关性都可能影响结果，区间仅供判断本次波动范围。
+
+第二组中，Corduit 的整批 P99、进程 CPU 时间和内存样本较低。吞吐、P50 和 P95 的配对差区间均跨零。两组测量时段不同，Concord 的吞吐也有变化，不能把两组中位数之差全部归因于代码改动。本次只测试 IPv4 回环直连，未经过加密代理、规则选路或系统 TUN。
+
+复测时按下节准备驱动和 Concord 发布文件，运行 `.\scripts\compare-relay.ps1 -Driver $relayExe -Assets $releaseDirectory -Rounds 12 -Socks5Udp`。该模式只需 Concord 和本地驱动。测量主机的脚本执行策略为 `Restricted`，本次通过独立进程直接调用驱动，未运行脚本文件。
 
 ## 四个内核的 SOCKS5 DIRECT 环回对照
 
 各批次按驱动 SHA-256 区分，同一版本号下的构建单独统计。基准按代理进程采集 CPU 时间和内存。运行时接口的系统 CPU 统计使用 `GetSystemTimes`，在超过 64 个逻辑处理器的机器上仅覆盖调用线程所属的主处理器组。
 
-2026-12-19 在同一台 Windows x64 主机上测量，系统版本为 `10.0.26300`，处理器为 Intel Core i7-11850H，16 个逻辑处理器。四个内核使用同一个 [Rust 驱动](../benches/relay.rs)，按下表的符号依次运行 `ABDC`、`BCAD`、`CDBA`、`DACB`。每轮每个内核各启动一次，四轮中每个内核在各顺位出现一次。
+2026-12-19 和 2026-12-24 的测量使用同一台 Windows x64 主机，系统版本为 `10.0.26300`，处理器为 Intel Core i7-11850H，16 个逻辑处理器。每个批次的四个内核使用同一个 [Rust 驱动](https://github.com/blueokanna/Corduit/blob/main/benches/relay.rs)，按下表的符号依次运行 `ABDC`、`BCAD`、`CDBA`、`DACB`。每轮每个内核各启动一次，四轮中每个内核在各顺位出现一次。
 
 ### 构建和校验
 
 | 符号 | 来源 | 文件 | SHA256 |
 |---|---|---|---|
-| A | Corduit `0.4.6`，本机 `rustc 1.100.1`，默认特性，bench 优化构建 | 最新一批 `relay.exe` | `f573cf295ea569373022d7bbc6c058c9e4c4d05f386b42f7d176ad45e904b7a4` |
+| A | Corduit `0.4.9`，本机 `rustc 1.100.1`，默认特性，Release 构建 | 12 月 24 日 `relay.exe` | `64a4eb4da1bc2fb646ed071ae3033b48b04a7debd00e951f9409e9df8f0ba070` |
+| A | Corduit `0.4.6`，本机 `rustc 1.100.1`，默认特性，bench 优化构建 | 12 月 19 日 `relay.exe` | `f573cf295ea569373022d7bbc6c058c9e4c4d05f386b42f7d176ad45e904b7a4` |
 | B | [Concord v0.1.0+3](https://github.com/concord-net/concord/releases/tag/v0.1.0%2B3) | `concord-v0.1.0.3-x86_64-pc-windows-msvc.exe` | `6ddccdbb94b4fb5de537ea2f649142a4fca306826711729fd099ef42cbb94d42` |
 | C | [mihomo v1.19.35](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.35) | `mihomo-windows-amd64-v1.19.35.zip` | `802bfedf75c9ae55dbf8140941467dffb38750e802a2332dc3f6ad66fc436a18` |
 | D | [sing-box v1.14.10](https://github.com/SagerNet/sing-box/releases/tag/v1.14.10) | `sing-box-1.14.10-windows-amd64.zip` | `d7511909646e200c4e37ca518755d9c111d890eb41db7314e88c92c5f8005a77` |
 
-RecurseX 与 TUN 集成构建及后续的停机快照修复构建都基于 `5003fbc0f62bc04f63fc2607adecf4846fec961a`，包含各自构建时的工作区改动。基准流量只经过 SOCKS5 DIRECT，衡量本机 TCP 转发成本。加密出站、上游 DNS、系统 TUN 和 Smart 选路均未参与。
+12 月 24 日的 0.4.9 构建基于 `77c343d2e75adcaf1d7392b63d5ec19dc3c48d72`，与 UDP 配对测量第二组使用同一可执行文件。12 月 19 日的 RecurseX 与 TUN 集成构建及后续的停机快照修复构建都基于 `5003fbc0f62bc04f63fc2607adecf4846fec961a`。各次测量均包含构建时的工作区改动。基准流量只经过 SOCKS5 DIRECT，衡量本机 TCP 转发成本。加密出站、上游 DNS、系统 TUN 和 Smart 选路均未参与。
 
 Concord 可执行文件及 mihomo、sing-box 发布包的 SHA-256 均已与官方 GitHub Releases API 返回的 `digest` 核对。脚本还校验从两个 ZIP 中提取的可执行文件，任一哈希不匹配即终止。复测时保留表中的文件名，将三个发布文件放在同一目录。将 `$releaseDirectory` 设为该目录路径，在项目根目录运行以下命令。
 
@@ -121,19 +164,43 @@ if ($LASTEXITCODE -ne 0 -or !$relayExe) { throw 'relay build failed' }
 
 ### 工作负载和采样
 
-[Windows 对照脚本](../scripts/compare-relay.ps1) 每次为代理和驱动建立独立工作目录与子进程环境，使用动态分配的 `127.0.0.1` 端口，启动后按 PID 检查监听地址。目标由驱动在本地创建。仅发送数字 IPv4 地址与合成字节，不加载用户配置，不启用 DNS 服务、TUN、系统路由接管或系统代理。测试按顺序运行，每次结束后回收子进程。
+[Windows 对照脚本](https://github.com/blueokanna/Corduit/blob/main/scripts/compare-relay.ps1) 每次为代理和驱动建立独立工作目录与子进程环境，使用动态分配的 `127.0.0.1` 端口，启动后按 PID 检查监听地址。目标由驱动在本地创建。仅发送数字 IPv4 地址与合成字节，不加载用户配置，不启用 DNS 服务、TUN、系统路由接管或系统代理。测试按顺序运行，每次结束后回收子进程。
 
 - 一条隧道完成双向标记交换后等待 1 秒采预热值，扩至 128 条并再等 1 秒采空闲值。增量相对首条隧道，连接关闭后再等 4 秒取样。工作集包含共享页，私有提交量不等于常驻物理内存。
 - 单路上传和下载各 256 MiB，全双工两个方向各 256 MiB，八路并发下载每路 32 MiB。每次共校验 1.25 GiB。吞吐计时包含驱动生成和校验数据的时间，全双工和八路均按合计字节计算。CPU 仅统计代理 PID 从空闲采样到传输结束的累计 CPU 时间差，除以 1.25 GiB。
 - 传输采样后，在未参与批量传输的第九条已建隧道上串行发送并回显一个字节，驱动两端开启 `TCP_NODELAY`。预热 32 次，随后逐次计时并校验 512 次，按向上取整的秩取 P50、P95、P99。RTT 包含本机套接字、调度与回显开销，排除 SOCKS5 握手。
 
+### 0.4.9 的十二轮 TCP 对照
+
+2026-12-24 按上述顺序连续运行三个四轮周期。四个内核分别在各顺位出现三次，共 48 次测量，校验 60 GiB 数据。宿主机拒绝执行脚本文件，测量通过独立进程直接启动各代理和驱动，未改变执行策略。所有正式测量均完成。[逐轮记录和可执行文件摘要](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-24-socks5-tcp-paired.txt)
+
+下表前四列数值为各内核的 12 轮中位数。末列给出同轮 Corduit 减 Concord 的配对差中位数和双侧 96.14% 符号检验区间，计算方法与 [UDP 测量](#socks5-udp-配对测量)相同。每轮 RTT 分位数取自 512 次单字节回显。
+
+| 指标 | Corduit 0.4.9 | Concord v0.1.0+3 | mihomo v1.19.35 | sing-box 1.14.10 | 配对差及区间 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 上传（MiB/s） | 1,152.90 | 1,323.95 | 1,447.50 | 161.70 | −54.75 [−404.50, +462.00] |
+| 下载（MiB/s） | 834.80 | 889.25 | 999.05 | 161.95 | −61.30 [−401.00, +516.30] |
+| 全双工合计（MiB/s） | 1,359.70 | 1,434.80 | 1,547.40 | 191.75 | −88.45 [−245.20, +104.40] |
+| 八路下载合计（MiB/s） | 4,705.05 | 5,842.05 | 4,885.20 | 1,518.75 | −1,298.65 [−3,875.60, +1,080.20] |
+| RTT P50（µs） | 47.20 | 50.70 | 52.55 | 50.75 | −4.30 [−9.40, +1.10] |
+| RTT P95（µs） | 90.35 | 84.25 | 82.75 | 80.65 | +0.25 [−17.60, +18.00] |
+| RTT P99（µs） | 126.60 | 121.00 | 109.90 | 115.25 | +4.05 [−33.80, +31.00] |
+| 代理 CPU（ms/GiB） | 618.80 | 824.80 | 887.60 | 600.00 | −212.00 [−287.20, −162.40] |
+| 128 条空闲连接工作集（MiB） | 10.58 | 18.43 | 28.19 | 36.30 | −7.83 [−7.86, −7.81] |
+| 128 条空闲连接私有提交量（MiB） | 2.70 | 6.03 | 63.72 | 60.99 | −3.34 [−3.38, −3.32] |
+| 传输结束工作集（MiB） | 11.27 | 18.80 | 31.11 | 42.19 | −7.54 [−7.60, −7.50] |
+| 传输结束私有提交量（MiB） | 3.42 | 6.44 | 67.27 | 67.72 | −3.02 [−3.07, −2.96] |
+| 关闭 4 秒后私有提交量（MiB） | 2.88 | 5.78 | 67.49 | 68.02 | −2.91 [−2.95, −2.75] |
+
+在本次负载下，Corduit 的代理 CPU 时间和工作集低于 Concord，四项吞吐中位数也均低于 Concord。吞吐与 RTT 的配对差区间均跨零，轮间波动较大。进程 CPU 时间不包含驱动，也无法代表整机功耗。共享主机上的回环吞吐不能外推到真实网卡、移动设备或加密链路。
+
 ### 引擎停机快照修复构建
 
-驱动 SHA-256 为 `f573cf295ea569373022d7bbc6c058c9e4c4d05f386b42f7d176ad45e904b7a4`。首次测量在第四轮启动 sing-box 时中断。原脚本未区分进程提前退出与监听超时。[前三轮的 12 条记录](../benches/relay/windows-x64-2026-12-19-shutdown-interrupted.txt)单独保留，SHA-256 为 `8ffcf5e050a923e217621ade73071a0e66153accbc9477b1c896901a62774ef7`。该批缺少第四轮，未纳入四轮统计。脚本随后将启动错误分开报告，保留原有的 10 秒启动时限。
+驱动 SHA-256 为 `f573cf295ea569373022d7bbc6c058c9e4c4d05f386b42f7d176ad45e904b7a4`。首次测量在第四轮启动 sing-box 时中断。原脚本未区分进程提前退出与监听超时。[前三轮的 12 条记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-shutdown-interrupted.txt)单独保留，SHA-256 为 `8ffcf5e050a923e217621ade73071a0e66153accbc9477b1c896901a62774ef7`。该批缺少第四轮，未纳入四轮统计。脚本随后将启动错误分开报告，保留原有的 10 秒启动时限。
 
-第二次测量在第二轮测试 mihomo 时中断。驱动收到 SOCKS5 成功应答后，目标监听器在 10 秒内未接受到连接，Windows 返回错误 10035。[已完成的 5 条记录](../benches/relay/windows-x64-2026-12-19-shutdown-interrupted-2.txt)的 SHA-256 为 `35326dfe7de795f11c3cf7e930f25c7cfb1863c3494b49178b91b400aaf7aeae`。中断后读到的整机 CPU 占用率为 96%，单次采样不足以确定原因。
+第二次测量在第二轮测试 mihomo 时中断。驱动收到 SOCKS5 成功应答后，目标监听器在 10 秒内未接受到连接，Windows 返回错误 10035。[已完成的 5 条记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-shutdown-interrupted-2.txt)的 SHA-256 为 `35326dfe7de795f11c3cf7e930f25c7cfb1863c3494b49178b91b400aaf7aeae`。中断后读到的整机 CPU 占用率为 96%，单次采样不足以确定原因。
 
-第三次测量前，间隔约 5 秒采集整机 CPU 占用率，连续两次低于 65% 后从第一轮重新开始。启动前两次读数分别为 60% 和 43%。测量期间未限制其他进程或剔除慢样本。[四轮完整记录](../benches/relay/windows-x64-2026-12-19-shutdown.txt) 的 SHA-256 为 `6685ccd5c8f0076ceb907769383f75ceca37fbc9bc1b3d6b19d394f116084ddd`。16 个独立代理进程共校验 20 GiB，每格列出中位数及最小至最大值。RTT 先按轮计算分位数。
+第三次测量前，间隔约 5 秒采集整机 CPU 占用率，连续两次低于 65% 后从第一轮重新开始。启动前两次读数分别为 60% 和 43%。测量期间未限制其他进程或剔除慢样本。[四轮完整记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-shutdown.txt) 的 SHA-256 为 `6685ccd5c8f0076ceb907769383f75ceca37fbc9bc1b3d6b19d394f116084ddd`。16 个独立代理进程共校验 20 GiB，每格列出中位数及最小至最大值。RTT 先按轮计算分位数。
 
 | 指标 | Corduit | Concord | mihomo | sing-box |
 |---|---:|---:|---:|---:|
@@ -157,7 +224,7 @@ if ($LASTEXITCODE -ne 0 -or !$relayExe) { throw 'relay build failed' }
 
 ### RecurseX 与 TUN 集成构建
 
-本批驱动 SHA-256 为 `47ee73d6b565cfac5cd6418ef09da2b4ea8bde70cb5e939eaff2308438d16099`，早于直接嵌入引擎的停机快照修复。[逐轮记录](../benches/relay/windows-x64-2026-12-19-recursex-tun.txt) 的 SHA-256 为 `4678c08ecea86be082f8eeef42eec832ddbde570c0822037ac3c33f74936ed1d`。四轮共 16 个进程，校验 20 GiB。表中为中位数和最小至最大值。
+本批驱动 SHA-256 为 `47ee73d6b565cfac5cd6418ef09da2b4ea8bde70cb5e939eaff2308438d16099`，早于直接嵌入引擎的停机快照修复。[逐轮记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-recursex-tun.txt) 的 SHA-256 为 `4678c08ecea86be082f8eeef42eec832ddbde570c0822037ac3c33f74936ed1d`。四轮共 16 个进程，校验 20 GiB。表中为中位数和最小至最大值。
 
 | 指标 | Corduit | Concord | mihomo | sing-box |
 |---|---:|---:|---:|---:|
@@ -183,7 +250,7 @@ if ($LASTEXITCODE -ne 0 -or !$relayExe) { throw 'relay build failed' }
 
 该构建基于 `ac337192bd44f0030a30425480fa410b9921c769` 及当时的工作区，驱动 SHA-256 为 `46095a3fc8d03b98a4c71f9cf1ba92565365205b33749dea8772848877c2d5dd`。
 
-[逐轮数据](../benches/relay/windows-x64-2026-12-19-bounded.txt) 的 SHA-256 为 `61220e930f5a36202060c1a05960b5ec74a1c4c92feca0df12a8b7f2bf2998ed`。共 16 次测量，校验 20 GiB 数据。内存字段从字节换算为 MiB。每格列出四轮中位数和最小至最大值，RTT 先按轮计算分位数。所有轮次均计入结果。
+[逐轮数据](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-bounded.txt) 的 SHA-256 为 `61220e930f5a36202060c1a05960b5ec74a1c4c92feca0df12a8b7f2bf2998ed`。共 16 次测量，校验 20 GiB 数据。内存字段从字节换算为 MiB。每格列出四轮中位数和最小至最大值，RTT 先按轮计算分位数。所有轮次均计入结果。
 
 | 指标 | Corduit | Concord | mihomo | sing-box |
 |---|---:|---:|---:|---:|
@@ -207,13 +274,13 @@ Corduit 的空闲私有提交量在四轮内均低于其余三个内核。其 CP
 
 ### 开发阶段的构建记录
 
-[共享传输接入后的测量](../benches/relay/windows-x64-2026-12-19-transports.txt) 使用驱动 `7901cc5056bce7feafaee9a2e661c9b7dfa86fb01c13a70be5681e31152a6f7d`，数据 SHA-256 为 `18e9b61ae5b9830ab843ad6dac796e1c1cbb3df9f4c450fc052702232f5d608d`。此时尚未加入 VMess 满载时的活动流保护、Windows DNS 接口筛选和正则量词字段检查。四轮中 Corduit 的空闲私有提交量中位数为 2.668 MiB，CPU 时间为 794.00 ms/GiB，单路上传和下载为 1,188.80 和 687.00 MiB/s，全双工为 858.75 MiB/s，八路下载为 5,686.15 MiB/s，RTT P95 为 137.00 µs。
+[共享传输接入后的测量](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-transports.txt) 使用驱动 `7901cc5056bce7feafaee9a2e661c9b7dfa86fb01c13a70be5681e31152a6f7d`，数据 SHA-256 为 `18e9b61ae5b9830ab843ad6dac796e1c1cbb3df9f4c450fc052702232f5d608d`。此时尚未加入 VMess 满载时的活动流保护、Windows DNS 接口筛选和正则量词字段检查。四轮中 Corduit 的空闲私有提交量中位数为 2.668 MiB，CPU 时间为 794.00 ms/GiB，单路上传和下载为 1,188.80 和 687.00 MiB/s，全双工为 858.75 MiB/s，八路下载为 5,686.15 MiB/s，RTT P95 为 137.00 µs。
 
 #### VLESS gRPC 与 UDP 共享调度构建
 
 下表使用驱动 `84948a2e1b0684686576f43c83130a9be5777df769083db8ba51409049287fd9`，早于 VMess 和 Trojan 接入共享传输。
 
-[原始数据](../benches/relay/windows-x64-2026-12-19-final.txt) 包含四轮共 16 次独立测量，总计校验 20 GiB 载荷。文件 SHA-256 为 `1292d657a24954ff89495d4c50083dd68d29d6245cc65b907969331e9bb40af7`。内存原始字段以字节计。表中为各内核四轮的中位数，括号内为最小值和最大值。RTT 按轮计算分位数后再取中位数。慢轮次和延迟尖峰均保留。
+[原始数据](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-final.txt) 包含四轮共 16 次独立测量，总计校验 20 GiB 载荷。文件 SHA-256 为 `1292d657a24954ff89495d4c50083dd68d29d6245cc65b907969331e9bb40af7`。内存原始字段以字节计。表中为各内核四轮的中位数，括号内为最小值和最大值。RTT 按轮计算分位数后再取中位数。慢轮次和延迟尖峰均保留。
 
 | 指标 | Corduit | Concord | mihomo | sing-box |
 |---|---:|---:|---:|---:|
@@ -239,8 +306,8 @@ Corduit 的空闲私有提交量在四轮内均低于其余三个内核。其 CP
 
 两次测量均使用同一工作负载、相同轮次顺序和相同版本的三个对照内核。下表保留初次测量的中位数与极差。不同构建的样本单独报告，不能用跨批次的差值估算某一项代码改动的收益。
 
-- [首次快照](../benches/relay/windows-x64-2026-12-19.txt) 在导入模块尚未完成时使用基线提交中的 `src/engine/config.rs`，其余源文件和依赖来自当时的工作区。驱动 SHA-256 为 `2c1ae717da885c703c6ab59eec19e7deccf5bc3f9418704098fad526ec91143d`。
-- [配置导入完成后的工作区](../benches/relay/windows-x64-2026-12-19-integrated.txt) 已包含完整的导入模块，早于后续 gRPC、GEOIP 校验和 VLESS UDP 共享调度改动。驱动 SHA-256 为 `48a63de61015d309c44f5bf73842dae6273333a80ced307ce1ea72e7161b037c`。该批次 Corduit 的空闲私有提交中位数为 2.688 MiB，CPU 时间为 762.40 ms/GiB，单路上传和下载分别为 496.75 和 918.55 MiB/s。
+- [首次快照](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19.txt) 在导入模块尚未完成时使用基线提交中的 `src/engine/config.rs`，其余源文件和依赖来自当时的工作区。驱动 SHA-256 为 `2c1ae717da885c703c6ab59eec19e7deccf5bc3f9418704098fad526ec91143d`。
+- [配置导入完成后的工作区](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-integrated.txt) 已包含完整的导入模块，早于后续 gRPC、GEOIP 校验和 VLESS UDP 共享调度改动。驱动 SHA-256 为 `48a63de61015d309c44f5bf73842dae6273333a80ced307ce1ea72e7161b037c`。该批次 Corduit 的空闲私有提交中位数为 2.688 MiB，CPU 时间为 762.40 ms/GiB，单路上传和下载分别为 496.75 和 918.55 MiB/s。
 
 | 指标 | Corduit | Concord | mihomo | sing-box |
 |---|---:|---:|---:|---:|
@@ -266,7 +333,7 @@ Corduit 的空闲私有提交量在四轮内均低于其余三个内核。其 CP
 
 ## VLESS、VMess 和 Trojan 互通验证
 
-[互通测试](../src/engine/outbound/vless/interop.rs) 使用独立的 Xray 进程和临时 UUID，仅监听 IPv4 环回地址，目标限制为 `127.0.0.1` 与 `::1`。本次验证使用 [Xray v26.11.9](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9) 的 Windows x64 版本，发布包 SHA-256 为 `1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d`，可执行文件 SHA-256 为 `1ca7a2cf61ba2c5d20b21a80d405b57933939751081cb289f07bd8ddf7cc3185`。
+[互通测试](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/vless/interop.rs) 使用独立的 Xray 进程和临时 UUID，仅监听 IPv4 环回地址，目标限制为 `127.0.0.1` 与 `::1`。本次验证使用 [Xray v26.11.9](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9) 的 Windows x64 版本，发布包 SHA-256 为 `1262522266337b824f07beb8e1375786b437683b3890105469088f8e17e0a69d`，可执行文件 SHA-256 为 `1ca7a2cf61ba2c5d20b21a80d405b57933939751081cb289f07bd8ddf7cc3185`。
 
 复测时将已核验的 Xray 可执行文件与专用于本次测试的 `localhost` 自签名证书 `cert.pem` 和私钥 `key.pem` 放在同一个临时目录。将 `CORDUIT_XRAY_DIR` 指向该目录后，在项目根目录执行下列命令。
 
@@ -281,6 +348,10 @@ cargo test --locked --all-features --lib xray_loopback -- --ignored --test-threa
 - VMess 和 Trojan 每组分别向 IPv4 和 IPv6 目标验证 HTTP 204 探测、TCP 双向各 32,779 字节和两次连续 UDP 往返。VMess 另检查第二个请求沿用首个请求的源端口。
 - 该测试验证本机协议互通，未测量公网吞吐、REALITY 或各平台 TUN。Xray 在该版本中已将 WebSocket 和 gRPC 标记为弃用。
 - 一次与编译并行的运行中，Trojan `packet-up` 的本地监听端等待连接超过 10 秒，Windows 返回错误 10035。保持原超时单独复测后 21 组均通过，尚不能确定首次超时的原因。
+
+2026 年 12 月 24 日用相同摘要的 Xray 26.11.9 复测，两个测试共 21 组传输全部通过。更新后的 VMess 和 Trojan 用例先执行一次独立阻塞交换，再用同一个接收端连续提交两次。每次提交均收到两份回复，目标端看到的源端口保持不变。
+
+同日加入 VMess XUDP 后，Xray 26.11.9 的互通矩阵扩展到 **28 组**。VLESS、VMess 普通 UDP、VMess XUDP 和 Trojan 各运行上述 7 种传输，每组覆盖 IPv4 和 IPv6 目标。两项测试均通过。新增的 7 组沿用 HTTP 204、双向 TCP、独立 UDP 交换和持久关联多回复校验。该结果只说明本机互通情况。
 
 ## 早期双内核环回对照结果
 
@@ -303,7 +374,7 @@ Corduit 的私有提交内存低 55.6%，CPU 时间低 26.4%。单路上传比 C
 
 命令 `cargo bench --locked --bench relay -- --solidtcp` 在独立子进程中运行用户态 TCP 协议栈。测试验证 128 条 TCP 连接，每条连接完成一字节双向标记交换，再通过其中一条连接双向各传输 16 MiB。报文由合成客户端生成和校验，SOCKS5 对端位于本机，未启用系统 TUN 驱动或远程网络。
 
-使用上表中 Corduit 的同一驱动，每轮先运行 [SolidTCP](../benches/relay/solidtcp.rs)，再运行 [TUN DNS](../benches/relay/dns.rs)，每次启动独立子进程。[六轮原始记录](../benches/relay/windows-x64-2026-12-19-stack.txt) 的 SHA-256 为 `d810f0c31315e1f2c0d457836d1682cf184b73be98869987be2118aafb55a0de`。两项负载均包含子进程生成和校验报文的开销，仅测量 Corduit。
+使用上表中 Corduit 的同一驱动，每轮先运行 [SolidTCP](https://github.com/blueokanna/Corduit/blob/main/benches/relay/solidtcp.rs)，再运行 [TUN DNS](https://github.com/blueokanna/Corduit/blob/main/benches/relay/dns.rs)，每次启动独立子进程。[六轮原始记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-stack.txt) 的 SHA-256 为 `d810f0c31315e1f2c0d457836d1682cf184b73be98869987be2118aafb55a0de`。两项负载均包含子进程生成和校验报文的开销，仅测量 Corduit。
 
 | SolidTCP 指标 | 中位数 | 范围 |
 |---|---:|---:|
@@ -319,7 +390,7 @@ Corduit 的私有提交内存低 55.6%，CPU 时间低 26.4%。单路上传比 C
 
 第 3 轮传输耗时 65,589 ms，子进程 CPU 时间为 969 ms。所有轮次均完成逐块校验，保留全部数据。传输计时覆盖 1,024 次串行回显，不含预热和空闲采样各自的 4 秒等待。10 秒的读取超时按单次操作生效，整轮没有 10 秒的总时限。
 
-随后使用同一驱动[单独复测 SolidTCP 六轮](../benches/relay/windows-x64-2026-12-19-solidtcp-repeat.txt)，记录 SHA-256 为 `d0a1ca3f97cb81028d8c08394e852ea20fcd17e07f6d989fdb695b235df90afe`。传输耗时中位数为 251.5 ms，范围为 235–293 ms。`process_wall_ms` 另计完整进程运行时间，包含两个采样等待。复测未重现首次测量中的长延迟，现有采样无法确定原因。两批独立报告，未合并计算。
+随后使用同一驱动[单独复测 SolidTCP 六轮](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-solidtcp-repeat.txt)，记录 SHA-256 为 `d0a1ca3f97cb81028d8c08394e852ea20fcd17e07f6d989fdb695b235df90afe`。传输耗时中位数为 251.5 ms，范围为 235–293 ms。`process_wall_ms` 另计完整进程运行时间，包含两个采样等待。复测未重现首次测量中的长延迟，现有采样无法确定原因。两批独立报告，未合并计算。
 
 ## TUN DNS 合成测量
 
@@ -340,7 +411,7 @@ $records
 
 ### 初始构建
 
-[六轮交替测试](../benches/relay/windows-x64-2026-12-19-stack.txt)均通过校验，处理器和输出队列均未丢包。
+[六轮交替测试](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-stack.txt)均通过校验，处理器和输出队列均未丢包。
 
 | TUN DNS 指标 | 中位数 | 范围 |
 |---|---:|---:|
@@ -354,7 +425,7 @@ $records
 
 ### RecurseX 报文编解码构建
 
-接入 RecurseX 0.2.7 报文编解码后，使用独立的 Windows x64 驱动执行六轮 `--tun-dns`。每轮对 16,384 个域名提交 65,536 次 A 查询，每批 32 条。驱动 SHA-256 为 `df2af994a5e80ada47ad5229a27e9cefe7f84c0c2f54cf3fc91ceb46a49a8542`，[原始记录](../benches/relay/windows-x64-2026-12-19-recursex-dns.txt) 的 SHA-256 为 `ef66a646f1e47b87448c12da17401f786a157a621eeaebb72c59b80891591a2d`。
+接入 RecurseX 0.2.7 报文编解码后，使用独立的 Windows x64 驱动执行六轮 `--tun-dns`。每轮对 16,384 个域名提交 65,536 次 A 查询，每批 32 条。驱动 SHA-256 为 `df2af994a5e80ada47ad5229a27e9cefe7f84c0c2f54cf3fc91ceb46a49a8542`，[原始记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-recursex-dns.txt) 的 SHA-256 为 `ef66a646f1e47b87448c12da17401f786a157a621eeaebb72c59b80891591a2d`。
 
 | 轮次 | 耗时（ms） | CPU 时间（ms） | 每秒查询数 |
 |---:|---:|---:|---:|
@@ -370,7 +441,7 @@ $records
 
 ### 静态映射与域名过滤改造后复测
 
-在引擎和 TUN 共用 RecurseX 主机名匹配规则后，重新编译 release 驱动并执行相同的六轮负载。驱动 SHA-256 为 `65beb52d64da714daaa7a75a75025fa2e07f84235c97890659c589c67aa8b719`，[原始记录](../benches/relay/windows-x64-2026-12-19-dns-policies.txt) 的 SHA-256 为 `4344d6c8348b8506ff5db4f3c9e78771f51f2f4ab253d098e318e56681fe7534`。
+在引擎和 TUN 共用 RecurseX 主机名匹配规则后，重新编译 release 驱动并执行相同的六轮负载。驱动 SHA-256 为 `65beb52d64da714daaa7a75a75025fa2e07f84235c97890659c589c67aa8b719`，[原始记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-dns-policies.txt) 的 SHA-256 为 `4344d6c8348b8506ff5db4f3c9e78771f51f2f4ab253d098e318e56681fe7534`。
 
 | 轮次 | 耗时（ms） | CPU 时间（ms） | 每秒查询数 |
 |---:|---:|---:|---:|
@@ -386,7 +457,7 @@ $records
 
 ### TUN DNS 模式集成构建
 
-使用四内核对照中的 `47ee73d6…` 驱动。首次采集脚本将进程号和检查点也作为指标行匹配，未生成样本。修正采集条件后，重新启动六个独立子进程，逐次检查退出码并记录唯一的吞吐指标行。[六轮记录](../benches/relay/windows-x64-2026-12-19-tun-dns-modes.txt) 的 SHA-256 为 `e28a0809287d08b2f4979019aad5f9c3e87fe570eb7d9bf4d0358a7687e9b665`。
+使用四内核对照中的 `47ee73d6…` 驱动。首次采集脚本将进程号和检查点也作为指标行匹配，未生成样本。修正采集条件后，重新启动六个独立子进程，逐次检查退出码并记录唯一的吞吐指标行。[六轮记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-tun-dns-modes.txt) 的 SHA-256 为 `e28a0809287d08b2f4979019aad5f9c3e87fe570eb7d9bf4d0358a7687e9b665`。
 
 | 轮次 | 耗时（ms） | CPU 时间（ms） | 每秒查询数 |
 |---:|---:|---:|---:|
@@ -402,7 +473,7 @@ $records
 
 ### 停机快照修复后的 Fake-IP 测量
 
-四轮代理对照结束后，使用同一 `f573cf29…` 驱动启动六个独立子进程。[原始数据](../benches/relay/windows-x64-2026-12-19-dns-shutdown.txt) 的 SHA-256 为 `75ae32c1beb72b10d5c2a1f21cf3a1bddcb181eed67cb87aba52cd98c9f909a9`。
+四轮代理对照结束后，使用同一 `f573cf29…` 驱动启动六个独立子进程。[原始数据](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-19-dns-shutdown.txt) 的 SHA-256 为 `75ae32c1beb72b10d5c2a1f21cf3a1bddcb181eed67cb87aba52cd98c9f909a9`。
 
 | 轮次 | 耗时（ms） | CPU 时间（ms） | 每秒查询数 |
 |---:|---:|---:|---:|
@@ -562,7 +633,7 @@ HTTP `CONNECT` 和 SOCKS5 可以直接把域名交给远端代理。本机为列
 
 `fill_destination_ip_in_background` 作为兼容接口保留，只接受 IP 字面量，不派生线程或发起 DNS 查询。`TrackedConnection::destination_ip()` 和 `set_destination_ip()` 负责读取和更新已知地址。
 
-运行 `cargo test --locked --test connection_dns` 可在本机复测。[回环测试](../tests/connection_dns.rs)让 HTTP `CONNECT` 和 SOCKS5 各转发一个不同的域名，同时保留一条直连。测试代理收到两个完整域名。受控 DNS 只收到直连目标的 A 和 AAAA 查询。三条连接都完成双向数据传输，列表中只有直连一项显示实际对端 IP。
+运行 `cargo test --locked --test connection_dns` 可在本机复测。[回环测试](https://github.com/blueokanna/Corduit/blob/main/tests/connection_dns.rs)让 HTTP `CONNECT` 和 SOCKS5 各转发一个不同的域名，同时保留一条直连。测试代理收到两个完整域名。受控 DNS 只收到直连目标的 A 和 AAAA 查询。三条连接都完成双向数据传输，列表中只有直连一项显示实际对端 IP。
 
 状态、流量摘要及连接列表均使用 `global_tracker()`。`active_count()` 统计跟踪器中的活动记录，关闭后回落。TCP 半连接与等待到期的 UDP 映射由网络栈独立维护。`total_count()` 用于累计建连统计。回归测试覆盖 4,096 条 TCP 和 UDP 记录的创建与回收。
 

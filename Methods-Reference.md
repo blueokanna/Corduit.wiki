@@ -86,7 +86,7 @@ curl -s -X POST http://127.0.0.1:8765/rpc -H "Authorization: Bearer $T" -H "Cont
 |---|---|---|---|
 | `get_rules` | — | `[RuleDto]` | `{rule_type,payload,outbound,matched_count}`，`rule_type` 用 profile 的写法（`domain-suffix` / `ip-cidr` / `rule-set`） |
 | `get_dns_config` | — | `DnsConfigDto` | `enable`、`listen`、`enhanced_mode`、`nameservers`、`fallback`、`nameserver_policy`、`default_nameserver`、`fallback_filter`、`fake_ip_range`、`fake_ip_filter`、`fake_ip_ttl`、`host_count`、`use_hosts`、`cache_size`、`query_budget_ms`、`max_ttl_cap`、`negative_ttl_cap`、`stale_window_secs`。只返回静态映射数量 |
-| `get_dns_stats` | — | `DnsStatsDto` | `{configured,primary,fallback}`，仅统计活动引擎解析器，读取不触发查询。字段与缺省值见 [DNS 排障](Troubleshooting.md#系统能解析节点域名启用-tun-后解析失败) |
+| `get_dns_stats` | — | `DnsStatsDto` | `{configured,primary,fallback}`，仅统计活动引擎解析器，读取不触发查询。字段与缺省值见 [DNS 排障](https://github.com/blueokanna/Corduit/wiki/Troubleshooting#系统能解析节点域名启用-tun-后解析失败) |
 | `persist_dns_cache` | — | `usize` | 同步保存主解析器与独立回退缓存并返回条目数。已配置但未初始化时返回 0。未配置或写入失败时返回错误 |
 | `set_proxy_mode` | `mode: i32` | `null` | `0` 沿用配置，`1` 全局，`2` 直连，`3` 规则 |
 | `get_proxy_mode` | — | `i32` | 当前模式 |
@@ -127,6 +127,8 @@ curl -s -X POST http://127.0.0.1:8765/rpc -H "Authorization: Bearer $T" -H "Cont
 | `set_protect_socket_callback_enabled` | `enabled: bool` | — | Android |
 
 ## 本地 RPC 服务控制
+
+仅鉴权后的 WebSocket 连接提供 `subscribe`、`unsubscribe`。两者属于连接级操作，参数与事件格式见[流量与日志订阅](https://github.com/blueokanna/Corduit/wiki/RPC-API#流量与日志订阅)。下表列出进程级服务管理方法。
 
 | method | params | 返回 data | 说明 |
 |---|---|---|---|

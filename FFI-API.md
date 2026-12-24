@@ -27,11 +27,11 @@ void                corduit_string_free(char* ptr);
 void                corduit_binary_free(FfiBinaryResponse resp);
 ```
 
-Apple 平台另提供 `corduit_packet_flow_start_proxy`、`corduit_packet_flow_start`、`corduit_packet_flow_submit`、`corduit_packet_flow_read` 和 `corduit_packet_flow_stop`。这些符号仅用于扩展进程，签名及缓冲区约定见 [corduit_vpn.h](../include/corduit_vpn.h)，集成步骤见 [Apple Packet Tunnel](Apple-Packet-Tunnel.md)。
+Apple 平台另提供 `corduit_packet_flow_start_proxy`、`corduit_packet_flow_start`、`corduit_packet_flow_submit`、`corduit_packet_flow_read` 和 `corduit_packet_flow_stop`。这些符号仅用于扩展进程，签名及缓冲区约定见 [corduit_vpn.h](https://github.com/blueokanna/Corduit/blob/main/include/corduit_vpn.h)，集成步骤见 [Apple Packet Tunnel](https://github.com/blueokanna/Corduit/wiki/Apple-Packet-Tunnel)。
 
 ## 调用约定
 
-1. `args_json` 是**命名参数对象**，例如 `{"tag":"ss-jp","test_url":"http://example.com","timeout_ms":3000}`。无参数时可传 `NULL`、`null` 或 `{}`。JSON 和 RustBinary 入口均拒绝数组、非空标量以及同一对象内的重复键，包括嵌套对象。
+1. `args_json` 是命名参数对象，例如 `{"outbound_name":"ss-jp","timeout_ms":3000}`。无参数时可传 `NULL`、`null` 或 `{}`。JSON 和 RustBinary 入口均拒绝数组、非空标量以及同一对象内的重复键，包括嵌套对象。
 2. 返回的 `data` 是**调用方负责释放**的堆内存（`corduit_string_free` / `corduit_binary_free`）。
 3. 线程安全：内部是同步引擎（work-stealing 池 + 专用线程），无 async runtime；`corduit_call*` 可从任意线程调用。
 4. **不会跨边界 panic**：内部 panic 会被捕获并转为 `code!=0` 的错误响应。
@@ -49,6 +49,7 @@ FFI 配置里的 `options` 是编码为字符串的 JSON 对象。入站选项�
 
 typedef struct { int code; char* data; } FfiResponse;
 extern FfiResponse corduit_call(const char*, const char*);
+extern void corduit_init(void);
 extern void corduit_string_free(char*);
 extern char* corduit_methods(void);
 
@@ -63,7 +64,7 @@ int main(void) {
     corduit_string_free(r.data);
 
     // 2) 带参数调用
-    const char* args = "{\"tag\":\"ss-jp\",\"timeout_ms\":3000}";
+    const char* args = "{\"outbound_name\":\"ss-jp\",\"timeout_ms\":3000}";
     FfiResponse r2 = corduit_call("test_outbound_latency", args);
     if (r2.code == 0) {
         printf("latency result: %s\n", r2.data);
@@ -139,4 +140,4 @@ Kotlin/Swift 若没有 rustbinary 绑定，直接用 JSON 版 `corduit_call` 即
 
 ## 方法列表
 
-方法、参数和返回类型见[方法参考](Methods-Reference.md)。当前 `CORDUIT_METHODS` 注册 88 个方法，宿主可通过 `corduit_methods()` 查询已链接版本的实际列表。
+方法、参数和返回类型见[方法参考](https://github.com/blueokanna/Corduit/wiki/Methods-Reference)。当前 `CORDUIT_METHODS` 注册 88 个方法，宿主可通过 `corduit_methods()` 查询已链接版本的实际列表。
