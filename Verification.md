@@ -16,6 +16,8 @@ cargo test --locked --no-default-features --features std --lib engine::config::v
 cargo test --locked --all-features --lib engine::config::
 cargo test --locked --no-default-features --features quic --lib outbound::quic_session::
 cargo test --locked --all-features --test connection_dns
+cargo test --locked --all-features --test http_forwarding
+cargo test --locked --all-features --lib -- live_listener_ live_refresh_ shared_trusted_code_ named_scripts_ wasm_rewrites_request_
 cargo test --locked --all-features --lib native_dial_and_selection_keep_their_instance_across_reload
 cargo test --locked --all-features --lib ordinary_connect_returns_one_reply_after_dial_or_rejection
 cargo test --locked --all-features --lib authenticated_udp_association_reuses_control_and_delivers_multiple_replies
@@ -29,6 +31,8 @@ cargo test --locked --all-features --lib inbound::mitm::policy::tests
 The [module test](https://github.com/blueokanna/Corduit/blob/main/tests/module_layers.rs) scans platform and feature branches for imports, re-exports and qualified paths from `engine::config` into `inbound`, `outbound`, `routing` or `script`. It does not expand procedural macros. In a `std` build without `ip-tunnel`, the single-node validator must accept a valid CONNECT-UDP endpoint and reject CONNECT-IP with the missing feature name. The full build also checks ShadowTLS version, certificate verification aliases and every configured handshake name.
 
 `connection_dns` uses two resolvers with different answers for `shared.test`. Reloading or stopping one engine must leave the other engine's live connection and resolver intact. The selector test uses identical group names and checks the actual UDP capability after changing one selection.
+
+Live DNS tests switch upstreams on an open TCP connection and over UDP, retain the previous index after refresh failure and isolate in-flight queries across membership changes. A staged subscription uses the candidate profile's domain provider. TLS routing tests check the method, source address, rewritten URL and User-Agent against the actual rule hit.
 
 The Fake-IP regressions check provider-reference validation, GeoSite matching and live provider updates. SolidTCP tests cover the exclusion decision on intercepted UDP and TCP. The Material Symbols tests check valid axis settings through YAML and RustBinary round trips and reject invalid values. [Configuration tests](https://github.com/blueokanna/Corduit/blob/main/src/engine/config/import/tests.rs) · [Router tests](https://github.com/blueokanna/Corduit/blob/main/src/engine/routing.rs) · [SolidTCP tests](https://github.com/blueokanna/Corduit/blob/main/src/netstack/solidtcp/dns.rs)
 
@@ -77,7 +81,7 @@ The isolated Alpine Linux VM used accel-ppp 1.13.0-r1 on `127.0.0.1:443` with SN
 
 The [association test](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/uot/interop.rs) uses both `127.0.0.1` and `::1` as UDP destinations. It exercises UoT v1 and v2 over AnyTLS, Naive and Shadowsocks 2017, plus native Trojan framing. Two clients send two requests each. The origin checks distinct, stable source ports and sends two replies per request in reverse client order. Each reply must reach the correct client with the original target address.
 
-Windows CI verifies the releases before starting Concord `v0.1.0+3`, mihomo `v1.19.35` and GOST `v3.3.3`. Concord and mihomo connect from loopback SOCKS5 to Corduit's authenticated Shadowsocks listener using TCP and native UDP. Mihomo also runs with UoT v1 and v2. Corduit connects to the GOST server over IPv4 and IPv6, with both immediate and deferred status, and verifies authentication rejection. The GOST cases carry TCP and UDP to both address families and check stable mappings and two-client isolation. Set `CORDUIT_CONCORD`, `CORDUIT_MIHOMO` and `CORDUIT_GOST` to the verified binaries for local runs. [Test source](https://github.com/blueokanna/Corduit/blob/main/tests/transport_interop.rs)
+Windows CI verifies Concord `v0.1.0+3` and `v0.1.1+3`, mihomo `v1.19.35` and GOST `v3.3.3` before running each peer. Both Concord releases and mihomo connect from loopback SOCKS5 to Corduit's authenticated Shadowsocks listener using TCP and native UDP. Mihomo also runs with UoT v1 and v2. Corduit connects to the GOST server over IPv4 and IPv6, with both immediate and deferred status, and verifies authentication rejection. The GOST cases carry TCP and UDP to both address families and check stable mappings and two-client isolation. Set `CORDUIT_CONCORD`, `CORDUIT_MIHOMO` and `CORDUIT_GOST` to the verified binaries for local runs. [Test source](https://github.com/blueokanna/Corduit/blob/main/tests/transport_interop.rs)
 
 ```sh
 cargo test --locked --all-features --test transport_interop -- --ignored --exact --test-threads=1 concord_shadowsocks mihomo_shadowsocks_and_uot gost_v1_external_peer
@@ -121,6 +125,14 @@ To use a separate server, set `CORDUIT_OPENVPN_SERVER`, `CORDUIT_OPENVPN_PORT`, 
 
 ### SOCKS5 loopback measurements
 
+On `dce417a`, each Concord release (`v0.1.1+3` and `v0.1.0+3`) ran eight rounds of TCP, UDP and four routing cases. The [Windows x64 log](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-25-policies.txt) records the executable hashes and all 128 trials. To repeat a series, pass `-ConcordVersion 0.1.1+3 -Rounds 8 -Record -RouteRules` to the [runner](https://github.com/blueokanna/Corduit/blob/main/scripts/compare-relay.ps1) and save its output as ASCII. Run `python scripts/summarize_relay.py <log> --require-routes` to verify each round and report medians and paired differences.
+
+Against `v0.1.1+3`, native `IP-CIDR` rules gave median connection and echo P50s of 440.75 µs for Corduit and 439.55 µs for Concord. The equivalent [integer Wasm and QuickJS rules](https://github.com/blueokanna/Corduit/blob/main/benches/relay/rules.rs) gave 436.70 and 1,054.60 µs. Each trial checked rejection of `127.0.0.2` and timed 256 allowed tunnels to `127.0.0.1` after 32 warmups. This includes TCP setup, SOCKS5 negotiation and a one-byte echo. The result applies to this address predicate only. It cannot establish the relative cost of JSON scripts, profile transforms or the interpreters in isolation.
+
+Corduit's single-stream TCP download was faster in all eight pairs (1,358.15 versus 1,126.50 MiB/s by median). Its median eight-stream download was lower (5,364.25 versus 6,165.80 MiB/s). UDP throughput was lower in every pair (26,993.45 versus 30,179.25 requests/s), with lower proxy CPU (196 versus 336 ms per trial) and working set (11.29 versus 19.08 MiB). [Full table](https://github.com/blueokanna/Corduit/wiki/Performance#http-规则和动态-dns-构建与-concord-对照)
+
+The `v0.1.0+3` series gave scripted P50 medians of 448.40 and 1,059.25 µs. The log retains two high Corduit native-rule P99s, 1,838.6 µs in round four against `v0.1.1+3` and 16,090.1 µs in round five against `v0.1.0+3`. The measurements do not identify their cause.
+
 Run `cargo bench --locked --bench relay -- --socks5-udp` for the [UDP workload](https://github.com/blueokanna/Corduit/blob/main/benches/relay/udp.rs). Each batch sends eight requests to one of two alternating destinations and checks all sixteen replies. The [initial five runs](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-24-socks5-udp.txt) used an earlier build.
 
 The [paired data](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-24-socks5-udp-paired.txt) cover two builds of Corduit 0.4.9, each tested against Concord v0.1.0+3 for 12 rounds. The proxies took turns running first. Each process handled 32 warmup batches and 512 timed batches. In the second series, the median batch P99 was 320.35 µs for Corduit and 370.55 µs for Concord. The corresponding working sets were 11.21 and 18.71 MiB at the end of the timed phase. The confidence interval for the median paired throughput difference included zero. These runs measure IPv4 loopback in direct mode. Batch times include validation, and the memory samples do not capture peaks.
@@ -149,7 +161,9 @@ python3 scripts/fuzz_profiles.py --target wire_packets --runs 32768
 
 Linux CI runs the targets independently with Clang and compiler-rt. The weekly workflow varies the recorded seed and runs 50,000 profile, 100,000 WebAssembly and 1,000,000 packet iterations. A failed run retains any crash, timeout or out-of-memory input as an artifact. Pass `--seed` to reproduce the mutation sequence.
 
-The extended run on Windows x64 completed all three iteration counts with seed `20261224`. LLVM reported coverage counts of 10,203 for profiles, 3,670 for WebAssembly and 1,234 for packets in that build. The profile target later completed 16,384 iterations with the same seed after adding UoT relay groups and checking their advertised capabilities through YAML and RustBinary round trips.
+Profile generation includes quoted HTTP conditions, reusable scripts and live DNS policies. The Wasm target compares the result of a named JSON predicate against the original URL or User-Agent bytes, including invalid UTF-8 and characters that need JSON escaping.
+
+On Windows x64, seed `20261225` completed 50,000 profile, 100,000 WebAssembly and 1,000,000 packet iterations. LLVM reported coverage counts of 11,685, 4,851 and 1,224 respectively. The counter and PC table sizes matched in each binary. These counts depend on the build and corpus.
 
 - [Profiles](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/profile_roundtrip.rs) compares YAML and RustBinary round trips across `rematch`, both orders of `src` and `no-resolve`, nested rules, role-specific DNS, Fake-IP rule references, group strategies, `disable-udp`, Material Symbols axes and transport options.
 - [WebAssembly](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/wasm_transform.rs) feeds raw modules and mutated function bodies to the production decoder. Independent Rust models check integer expressions, fills, overlapping copies and unaligned loads. A 16-slot table model verifies initialization, growth, null entries and indirect calls after mutations. The guest has bounded memory and fuel and no host imports.
@@ -159,9 +173,9 @@ The [runner](https://github.com/blueokanna/Corduit/blob/main/scripts/fuzz_profil
 
 ## Compatibility and device acceptance
 
-Corduit supports Snell v3–v5, standard WireGuard and ShadowTLS v3. Concord advertises Snell v6, AmneziaWG options and ShadowTLS v1–v3. Concord profiles that use `URL-REGEX`, `USER-AGENT` or named `SCRIPT` rules also need migration. The SOCKS5 and Shadowsocks fixtures exercise traffic forwarding and do not establish profile compatibility. [Concord v0.1.1+3 feature list](https://github.com/concord-net/concord/tree/v0.1.1%2B3) · [Corduit rules](https://github.com/blueokanna/Corduit/wiki/Rules)
+Corduit supports Snell v3–v5, standard WireGuard and ShadowTLS v3. Concord advertises Snell v6, AmneziaWG options and ShadowTLS v1–v3. Corduit accepts `URL-REGEX` and `USER-AGENT` on visible HTTP requests. Named `SCRIPT` rules use `wasm-scripts` and require porting JavaScript predicates to Wasm. The SOCKS5 and Shadowsocks fixtures cover traffic forwarding. Check profile compatibility separately. [Concord v0.1.1+3 feature list](https://github.com/concord-net/concord/tree/v0.1.1%2B3) · [Corduit rules](https://github.com/blueokanna/Corduit/wiki/Rules)
 
-Mieru uses TCP for the outer transport, SSH forwards TCP, and SSTP negotiates IPv4 through IPCP. General IP fragment reassembly and live `rule-set:` and `geosite:` DNS upstream selection remain open. The DNS selectors already work for Fake-IP exclusion. [Transports](https://github.com/blueokanna/Corduit/wiki/Transports) · [DNS configuration](https://github.com/blueokanna/Corduit/wiki/Configuration)
+Mieru uses TCP for the outer transport, SSH forwards TCP, and SSTP negotiates IPv4 through IPCP. General IP fragment reassembly remains open. Live `rule-set:` and `geosite:` selectors support both DNS upstream selection and Fake-IP exclusion. [Transports](https://github.com/blueokanna/Corduit/wiki/Transports) · [DNS configuration](https://github.com/blueokanna/Corduit/wiki/Configuration)
 
 All five isolated tailnet cases passed on Windows. They check TCP half-close, UDP source identity, multiple replies and revocation of existing flows. Real enrollment and ACL checks need an authorized tailnet. In the Windows acceptance environment, Tailscale reported `NoState` and `adb devices -l` listed no attached device. Apple Packet Tunnel execution and per-app routing still need a signed build on eligible hardware. [Tailnet fixtures](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/tailscale/tests/mesh_tests.rs) · [Packet Tunnel](https://github.com/blueokanna/Corduit/wiki/Apple-Packet-Tunnel)
 

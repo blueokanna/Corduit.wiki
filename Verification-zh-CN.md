@@ -14,6 +14,8 @@ cargo test --locked --no-default-features --features std --lib engine::config::v
 cargo test --locked --all-features --lib engine::config::
 cargo test --locked --no-default-features --features quic --lib outbound::quic_session::
 cargo test --locked --all-features --test connection_dns
+cargo test --locked --all-features --test http_forwarding
+cargo test --locked --all-features --lib -- live_listener_ live_refresh_ shared_trusted_code_ named_scripts_ wasm_rewrites_request_
 cargo test --locked --all-features --lib native_dial_and_selection_keep_their_instance_across_reload
 cargo test --locked --all-features --lib ordinary_connect_returns_one_reply_after_dial_or_rejection
 cargo test --locked --all-features --lib authenticated_udp_association_reuses_control_and_delivers_multiple_replies
@@ -27,6 +29,8 @@ cargo test --locked --all-features --lib inbound::mitm::policy::tests
 [模块测试](https://github.com/blueokanna/Corduit/blob/main/tests/module_layers.rs)扫描平台与特性分支中的导入、重导出和限定路径，禁止 `engine::config` 反向引用 `inbound`、`outbound`、`routing` 或 `script`。扫描不展开过程宏。仅启用 `std` 时，同一组合法的服务器参数应通过 CONNECT-UDP 校验，切换成 CONNECT-IP 后应明确提示缺少 `ip-tunnel`。全特性测试还检查 ShadowTLS 版本、证书校验开关的别名和每个候选握手域名。
 
 `connection_dns` 让两个解析器为 `shared.test` 返回不同地址。重载或停止一个引擎后，另一个引擎的连接和 DNS 策略应保持有效。选择器测试给两个实例创建同名组，切换其中一个实例的选择后检查实际 UDP 能力。
+
+动态 DNS 测试在同一条 TCP 连接和 UDP 上切换上游，检查刷新失败后是否保留原索引，以及规则变化前后尚未完成的查询是否隔离。订阅下载使用待启用配置的域名提供器。TLS 路由测试核对请求方法、源地址、改写后的 URL 与 User-Agent，并检查实际命中次数。
 
 TLS 测试创建两套独立 CA。代理用上游 CA 校验源站证书，客户端用检查 CA 校验代理签发的证书。WASM 模块改写请求路径和用户代理，保留原查询串，删除响应中的服务器名称并设置 `Cache-Control`。测试还核对无效决策和执行槽位耗尽时的 HTTP 502 响应，并验证 HEAD 响应不包含消息体。
 
@@ -77,7 +81,7 @@ CORDUIT_SSTP_AUTH=mschapv2 cargo test --locked --all-features --lib sstp_interop
 
 [关联隔离测试](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/uot/interop.rs)分别使用 `127.0.0.1` 和 `::1` 作为 UDP 目标，覆盖 AnyTLS、Naive、Shadowsocks 2017 的 UoT v1/v2 及 Trojan 原生封装。两个客户端各发送两次请求。目标端检查两个源端口保持稳定且互不相同，再按客户端逆序为每次请求发送两份应答。每份应答都必须交付给原客户端，并携带原目标地址。
 
-Windows CI 校验 Concord `v0.1.0+3`、mihomo `v1.19.35` 和 GOST `v3.3.3` 的发布文件后运行对端测试。Concord 与 mihomo 通过回环 SOCKS5 接入 Corduit 的 Shadowsocks 监听器，验证 TCP 与原生 UDP，mihomo 另测两版 UoT。Corduit 通过 IPv4 和 IPv6 连接 GOST 服务端，验证立即与延迟应答、认证拒绝、双栈 TCP 和 UDP、映射复用与双客户端隔离。复测时，将 `CORDUIT_CONCORD`、`CORDUIT_MIHOMO` 和 `CORDUIT_GOST` 指向校验后的可执行文件。[测试源码](https://github.com/blueokanna/Corduit/blob/main/tests/transport_interop.rs)
+Windows CI 校验 Concord `v0.1.0+3` 和 `v0.1.1+3`、mihomo `v1.19.35` 和 GOST `v3.3.3` 的发布文件后运行对端测试。两版 Concord 与 mihomo 通过回环 SOCKS5 接入 Corduit 的 Shadowsocks 监听器，验证 TCP 与原生 UDP，mihomo 另测两版 UoT。Corduit 通过 IPv4 和 IPv6 连接 GOST 服务端，验证立即与延迟应答、认证拒绝、双栈 TCP 和 UDP、映射复用与双客户端隔离。复测时，将 `CORDUIT_CONCORD`、`CORDUIT_MIHOMO` 和 `CORDUIT_GOST` 指向校验后的可执行文件。[测试源码](https://github.com/blueokanna/Corduit/blob/main/tests/transport_interop.rs)
 
 ```sh
 cargo test --locked --all-features --test transport_interop -- --ignored --exact --test-threads=1 concord_shadowsocks mihomo_shadowsocks_and_uot gost_v1_external_peer
@@ -121,6 +125,14 @@ Linux 验收脚本在同一隔离网络命名空间启动 OpenVPN 2.6。OpenVPN 
 
 ### SOCKS5 回环测量
 
+`dce417a` 分别对照 Concord `v0.1.1+3` 和 `v0.1.0+3`，每版各测八轮 TCP、UDP 和四种路由组合。[Windows x64 原始记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-25-policies.txt)包含程序摘要和 128 次测量。复测时给[对照脚本](https://github.com/blueokanna/Corduit/blob/main/scripts/compare-relay.ps1)传入 `-ConcordVersion 0.1.1+3 -Rounds 8 -Record -RouteRules`，将结果保存为 ASCII 文本。用 `python scripts/summarize_relay.py <log> --require-routes` 核验每轮数据并计算中位数和配对差。
+
+对照 `v0.1.1+3` 时，Corduit 和 Concord 使用原生 `IP-CIDR` 的建连回显 P50 中位数分别为 440.75 和 439.55 µs。改用等价的[整数 Wasm 与 QuickJS 规则](https://github.com/blueokanna/Corduit/blob/main/benches/relay/rules.rs)后，分别为 436.70 和 1,054.60 µs。每次先验证拒绝 `127.0.0.2`，再向 `127.0.0.1` 预热 32 次、计时 256 次。结果包含 TCP 建连、SOCKS5 协商和单字节回显，只适用于这条地址规则，无法推断 JSON 条件、配置转换或解释器本身的性能。
+
+Corduit 单路 TCP 下载八轮均较快，中位数为 1,358.15 对 1,126.50 MiB/s。八路下载中位数较低，为 5,364.25 对 6,165.80 MiB/s。UDP 吞吐八轮均较低，中位数为每秒 26,993.45 对 30,179.25 次请求。每轮代理 CPU 为 196 对 336 ms，工作集为 11.29 对 19.08 MiB。[完整对照表](https://github.com/blueokanna/Corduit/wiki/Performance#http-规则和动态-dns-构建与-concord-对照)
+
+对照 `v0.1.0+3` 时，脚本建连回显 P50 中位数为 448.40 对 1,059.25 µs。记录保留了 Corduit 原生规则的两次高延迟。对照 `v0.1.1+3` 第四轮的 P99 为 1,838.6 µs，对照 `v0.1.0+3` 第五轮为 16,090.1 µs。现有数据无法确定原因。
+
 执行 `cargo bench --locked --bench relay -- --socks5-udp` 运行 [UDP 基准](https://github.com/blueokanna/Corduit/blob/main/benches/relay/udp.rs)。每批 8 份请求、16 份应答，按批交替访问两个目标，逐份校验回复。[最初五轮测量](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-24-socks5-udp.txt)使用较早的构建。
 
 [配对记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-24-socks5-udp-paired.txt)覆盖 Corduit 0.4.9 的两个构建，各与 Concord v0.1.0+3 对测 12 轮。每轮交替启动顺序，每个进程预热 32 批、计时 512 批。第二组中，Corduit 与 Concord 的整批 P99 中位数分别为 320.35 和 370.55 µs，计时结束工作集分别为 11.21 和 18.71 MiB。吞吐配对差区间跨零。测试仅覆盖 IPv4 回环直连。批次耗时包含校验，内存样本无法反映峰值。[统计方法和结果](https://github.com/blueokanna/Corduit/wiki/Performance#socks5-udp-配对测量)
@@ -149,19 +161,21 @@ python3 scripts/fuzz_profiles.py --target wire_packets --runs 32768
 
 Linux CI 使用 Clang 和 compiler-rt 分别执行三个目标。每周任务更换并记录随机种子，执行 50,000 次配置测试、100,000 次 WebAssembly 测试和 1,000,000 次报文测试。发生崩溃、超时或内存耗尽时，CI 保留生成的失败输入。使用 `--seed` 可复现变异序列。
 
+配置生成器覆盖带引号的 HTTP 条件、命名脚本和动态 DNS 策略。Wasm 测试将命名 JSON 条件的执行结果与原始 URL 或 User-Agent 字节对照，覆盖无效 UTF-8 和需要 JSON 转义的字符。
+
 - [配置](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/profile_roundtrip.rs)检查 YAML 与 RustBinary 往返后的 `rematch`、`src` 与 `no-resolve` 的两种顺序、嵌套规则、分角色 DNS、Fake-IP 规则引用、组策略、`disable-udp`、Material Symbols 字形参数及传输选项。
 - [WebAssembly](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/wasm_transform.rs)将原始模块和变异函数体交给内核解码器。用独立的 Rust 模型核对整数表达式、内存填充、重叠复制与非对齐读取。另用 16 个槽位的函数表模型核对初始化、增长、空引用和修改后的间接调用。执行期间限制内存和指令预算，禁止宿主导入。
 - [报文](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/wire_packets.rs)比对 SOCKS 与 UoT 地址的流式和切片解码结果，检查 STUN 规范化及双栈 TCP、UDP 报文。SIP022 明文头与独立流式解析结果比对，重放窗口与包号列表逐项核对。另行比对 SSTP 流式和整帧解码结果，核对控制属性和 PPP 编解码往返。生成的报文覆盖 IPv6 原子分片、截断和负载篡改。普通 IPv6 UDP 报文必须携带非零校验和。
 
 [执行脚本](https://github.com/blueokanna/Corduit/blob/main/scripts/fuzz_profiles.py)检查 LLVM 边覆盖率计数器、非零覆盖率和实际完成次数。语料和失败输入分别存放在 `target/profile-fuzz`、`target/wasm-fuzz` 与 `target/wire-fuzz`。用 `--work` 设置独立目录，用 `--runs` 增加次数。`CLANG` 指定编译器，`CORDUIT_LIBFUZZER` 指定运行库归档路径。Windows x64 的 MSVC 构建会自动查找 `clang_rt.asan_dynamic_runtime_thunk-x86_64.lib` 来链接计数器边界，可用 `--runtime` 覆盖路径。AddressSanitizer 需要另行插桩。语料库不得包含生产凭据。
 
-Windows x64 使用种子 `20261224` 完成了三项扩展测试的全部迭代。该构建的 LLVM 覆盖计数分别为配置 10,203、WebAssembly 3,670、数据包 1,234。加入 UoT 中继组后，配置目标使用同一种子运行了 16,384 次，检查 YAML 和 RustBinary 往返后组能力是否一致。
+Windows x64 使用种子 `20261225` 完成了 50,000 次配置、100,000 次 WebAssembly 和 1,000,000 次报文测试。LLVM 覆盖计数分别为 11,685、4,851 和 1,224。三个测试程序的计数器数量均与 PC 表项数一致。覆盖计数受构建和语料影响。
 
 ## 兼容范围与设备验收
 
-Corduit 支持 Snell v3–v5、标准 WireGuard 和 ShadowTLS v3。Concord 公布的支持范围还包括 Snell v6、AmneziaWG 选项和 ShadowTLS v1、v2。使用 `URL-REGEX`、`USER-AGENT` 或命名 `SCRIPT` 规则的 Concord 配置需要迁移。SOCKS5 和 Shadowsocks 回环用例验证流量转发，配置兼容性需单独核对。[Concord v0.1.1+3 功能列表](https://github.com/concord-net/concord/tree/v0.1.1%2B3) · [Corduit 规则](https://github.com/blueokanna/Corduit/wiki/Rules)
+Corduit 支持 Snell v3–v5、标准 WireGuard 和 ShadowTLS v3。Concord 公布的支持范围还包括 Snell v6、AmneziaWG 选项和 ShadowTLS v1、v2。Corduit 支持对可见的 HTTP 请求使用 `URL-REGEX` 和 `USER-AGENT`。命名 `SCRIPT` 规则引用 `wasm-scripts`，原有 JavaScript 条件需要移植到 Wasm。SOCKS5 和 Shadowsocks 回环用例验证流量转发，配置兼容性需单独核对。[Concord v0.1.1+3 功能列表](https://github.com/concord-net/concord/tree/v0.1.1%2B3) · [Corduit 规则](https://github.com/blueokanna/Corduit/wiki/Rules)
 
-Mieru 使用 TCP 作为外层传输，SSH 转发 TCP，SSTP 通过 IPCP 协商 IPv4。通用 IP 分片重组和按 `rule-set:`、`geosite:` 实时选择 DNS 上游仍待实现。这两个 DNS 选择器已可用于 Fake-IP 排除。[传输协议](https://github.com/blueokanna/Corduit/wiki/Transports-zh-CN) · [DNS 配置](https://github.com/blueokanna/Corduit/wiki/Configuration)
+Mieru 使用 TCP 作为外层传输，SSH 转发 TCP，SSTP 通过 IPCP 协商 IPv4。通用 IP 分片重组仍待实现。`rule-set:` 和 `geosite:` 已支持实时选择 DNS 上游和排除 Fake-IP。[传输协议](https://github.com/blueokanna/Corduit/wiki/Transports-zh-CN) · [DNS 配置](https://github.com/blueokanna/Corduit/wiki/Configuration)
 
 五项隔离 tailnet 用例均在 Windows 上通过，覆盖 TCP 半关闭、UDP 来源身份、多回包和撤销现有流量的权限。真实入网及 ACL 验证需要获授权的 tailnet。Windows 验收环境中，Tailscale 返回 `NoState`，`adb devices -l` 未列出设备。Apple Packet Tunnel 的实际运行及按应用分流仍需在符合条件的设备上使用签名构建验证。[Tailnet 用例](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/tailscale/tests/mesh_tests.rs) · [Packet Tunnel](https://github.com/blueokanna/Corduit/wiki/Apple-Packet-Tunnel-zh-CN)
 
