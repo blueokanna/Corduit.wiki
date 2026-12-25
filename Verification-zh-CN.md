@@ -50,7 +50,7 @@ Fake-IP 回归测试涵盖提供器引用校验、GeoSite 匹配与规则集热�
 
 先[编译策略模块](https://github.com/blueokanna/Corduit/wiki/Profile-Workflows-zh-CN#构建本地策略)，再运行 `profile_policy`。测试会在独立目录编译启用极简分组、UDP 443 规则和节点 DNS 合并的策略。默认策略声明 44 份 MRS 文件，启用 UDP 规则后增加 `geosite/cn.mrs`。设置 `CORDUIT_POLICY_MRS_DIR` 指向快照根目录，可核对每份文件与声明的域名或地址类型。上游分支内容可能变化，复测时应保留版本或文件摘要。
 
-将 `CORDUIT_SING_BOX` 指向已校验且包含 WireGuard 和 gVisor 的 sing-box 1.14.10 可执行文件。[SRS 互通测试](https://github.com/blueokanna/Corduit/blob/main/tests/srs_interop.rs)用 sing-box 编译规则，逐项比对精确域名、后缀、地址段和逻辑条件，随后检查遇到不支持的更新时能否保留上一份有效规则。
+将 `CORDUIT_SING_BOX` 指向已校验且包含 WireGuard 和 gVisor 的 sing-box 1.14.11 可执行文件。[SRS 互通测试](https://github.com/blueokanna/Corduit/blob/main/tests/srs_interop.rs)用 sing-box 编译规则，逐项比对精确域名、后缀、地址段和逻辑条件，随后检查遇到不支持的更新时能否保留上一份有效规则。
 
 [传输测试](https://github.com/blueokanna/Corduit/blob/main/tests/transport_interop.rs)分别启动鉴权 SOCKS5、Shadowsocks 和 VMess 对端。每组都检查单跳 HTTP 探测、HTTP CONNECT 第二跳，以及连续两次 UDP 提交是否复用同一映射且每次收到两份回复。VMess 还检查两个客户端访问同一目标时的交错回包，以及阻塞请求之间的迟到回复隔离。其他测试覆盖三跳 Shadowsocks、Naive HTTP/2 认证与转发，以及用户态 WireGuard 端点的单跳和多跳连接。对端只将指定的测试目标转发至本机服务。
 
@@ -85,7 +85,7 @@ CORDUIT_SSTP_AUTH=mschapv2 cargo test --locked --all-features --lib sstp_interop
 
 [关联隔离测试](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/uot/interop.rs)分别使用 `127.0.0.1` 和 `::1` 作为 UDP 目标，覆盖 AnyTLS、Naive、Shadowsocks 2017 的 UoT v1/v2 及 Trojan 原生封装。两个客户端各发送两次请求。目标端检查两个源端口保持稳定且互不相同，再按客户端逆序为每次请求发送两份应答。每份应答都必须交付给原客户端，并携带原目标地址。
 
-Windows CI 校验 Concord `v0.1.0+3` 和 `v0.1.1+3`、mihomo `v1.19.35` 和 GOST `v3.3.3` 的发布文件后运行对端测试。两版 Concord 与 mihomo 通过回环 SOCKS5 接入 Corduit 的 Shadowsocks 监听器，验证 TCP 与原生 UDP，mihomo 另测两版 UoT。Corduit 通过 IPv4 和 IPv6 连接 GOST 服务端，验证立即与延迟应答、认证拒绝、双栈 TCP 和 UDP、映射复用与双客户端隔离。复测时，将 `CORDUIT_CONCORD`、`CORDUIT_MIHOMO` 和 `CORDUIT_GOST` 指向校验后的可执行文件。[测试源码](https://github.com/blueokanna/Corduit/blob/main/tests/transport_interop.rs)
+Windows CI 校验 Concord `v0.1.0+3` 和 `v0.1.1+3`、mihomo `v1.19.36` 和 GOST `v3.3.3` 的发布文件后运行对端测试。两版 Concord 与 mihomo 通过回环 SOCKS5 接入 Corduit 的 Shadowsocks 监听器，验证 TCP 与原生 UDP，mihomo 另测两版 UoT。Corduit 通过 IPv4 和 IPv6 连接 GOST 服务端，验证立即与延迟应答、认证拒绝、双栈 TCP 和 UDP、映射复用与双客户端隔离。复测时，将 `CORDUIT_CONCORD`、`CORDUIT_MIHOMO` 和 `CORDUIT_GOST` 指向校验后的可执行文件。[测试源码](https://github.com/blueokanna/Corduit/blob/main/tests/transport_interop.rs)
 
 ```sh
 cargo test --locked --all-features --test transport_interop -- --ignored --exact --test-threads=1 concord_shadowsocks mihomo_shadowsocks_and_uot gost_v1_external_peer
@@ -93,13 +93,17 @@ cargo test --locked --all-features --test transport_interop -- --ignored --exact
 
 固定版本的 sing-box 测试对 Hysteria v1、Hysteria2 和 TUIC v5 分别验证 IPv4 和 IPv6 的 QUIC 外层、TCP 和 UDP 目标，以及 HTTP CONNECT 第二跳。Hysteria2 另行检查网络切换后的旧关联回收。测试 TUIC v4 时，将 `CORDUIT_TUIC_V4` 指向 tuic-server 0.8.5，选择 `reference_server_tuic_v4_roundtrip`。该服务端在 Windows 上使用 IPv6 回环 UDP 目标。两个版本的 TUIC 均测试 `native` 和 `quic`。凭据错误时，目标端不得收到连接。[QUIC 测试](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/quic_interop.rs)
 
-Windows CI 校验发行文件摘要，在回环上分别运行 [TUIC v4](https://github.com/tuic-protocol/tuic/releases/tag/0.8.5)、[TUIC v5](https://github.com/tuic-protocol/tuic/releases/tag/tuic-server-1.0.0)、Hysteria2 和 ShadowQUIC 独立服务端。每项用例使用新测试进程，ShadowQUIC 先建立 UDP 关联再测试 TCP。复测 TUIC v5 时，将 `CORDUIT_TUIC_V5` 指向 tuic-server 1.0.0，选择 `reference_server_tuic_roundtrip`。[CI](https://github.com/blueokanna/Corduit/blob/main/.github/workflows/ci.yml) 检查四项用例是否全部执行并通过，过滤器未命中也会失败。
+Windows CI 校验发行文件摘要，在回环上分别运行 [TUIC v4](https://github.com/tuic-protocol/tuic/releases/tag/0.8.5)、[TUIC v5](https://github.com/tuic-protocol/tuic/releases/tag/tuic-server-1.0.0)、Hysteria v1、Hysteria2 和 ShadowQUIC 独立服务端。每项用例使用新测试进程，ShadowQUIC 先建立 UDP 关联再测试 TCP。复测 TUIC v5 时，将 `CORDUIT_TUIC_V5` 指向 tuic-server 1.0.0，选择 `reference_server_tuic_roundtrip`。[CI](https://github.com/blueokanna/Corduit/blob/main/.github/workflows/ci.yml) 检查六项用例是否全部执行并通过，过滤器未命中也会失败。
+
+[Hysteria v1.3.5](https://github.com/HyNetworks/hysteria/releases/tag/v1.3.5) 按客户端通告的 QUIC DATAGRAM 帧上限切分回包。UDP 载荷上限为 1,200 字节时，Corduit 通告的帧上限为 1,171 字节，给短包头首字节、8 字节连接 ID、4 字节包号和认证标签预留 29 字节。帧类型和可选长度字段计入帧上限。将 `CORDUIT_HYSTERIA_V1` 指向校验后的程序，运行 `cargo test --locked --all-features --lib reference_server_v1_ -- --ignored --test-threads=1`。两项用例均须通过，覆盖 2,400 字节 UDP 回显和服务端禁用 UDP 时的拒绝行为。
 
 核对 [ShadowQUIC 0.4.16](https://github.com/spongebob888/shadowquic/releases/tag/v0.4.16) 对应平台的发布文件摘要，将 `CORDUIT_SHADOWQUIC` 指向可执行文件。执行 `cargo test --locked --all-features --lib -- --ignored --exact engine::outbound::shadowquic::tests::reference_server_tcp_udp_and_authentication`，确认实际运行一项测试。[该用例](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/shadowquic/tests.rs)检查 TCP 双向收发、访问同一目标的两条独立 UDP 映射、每次请求的两份应答及错误口令拒绝。认证失败后缓存应为空。
 
 在 `f13b8e2` 上，Hysteria2 `v2.9.0` 和 ShadowQUIC `v0.4.16` 的 Windows x64 独立服务端均通过各自的精确测试用例。复测 Hysteria2 时，将 `CORDUIT_HYSTERIA_V2` 指向服务端，并选择 `engine::outbound::quic_interop::tcp::reference_server_v2_roundtrip`。Concord `v0.1.1+3` 也通过了 `concord_shadowsocks`。[Hysteria2 发行版](https://github.com/HyNetworks/hysteria/releases/tag/app%2Fv2.9.0) · [ShadowQUIC 发行版](https://github.com/spongebob888/shadowquic/releases/tag/v0.4.16)
 
-[本地入站测试](https://github.com/blueokanna/Corduit/blob/main/src/engine/inbound/protocol/tests.rs)在一条 TLS 连接上打开两个访问同一目标的 XUDP 会话，检查独立源端口、交错回包、单个会话关闭和会话号复用。Shadowsocks 测试使用单字符域名收发空报文，核对跨监听器、跨重载的重放拒绝及不同实例间的隔离。其他用例检查 UDP 绑定冲突回滚和仅启用 TCP 的配置。
+[本地入站测试](https://github.com/blueokanna/Corduit/blob/main/src/engine/inbound/protocol/tests.rs)在一条 TLS 连接上打开两个访问同一目标的 XUDP 会话，检查独立源端口、交错回包、单个会话关闭和会话号复用。Shadowsocks 测试在启动前同时预留每个端口的 TCP 和 UDP 套接字，使用单字符域名收发空报文，核对跨监听器、跨重载的重放拒绝及不同实例间的隔离。回滚测试只释放 TCP，确认失败来自 UDP 端口冲突。另有 IPv4 和 IPv6 用例检查 TCP 监听器与单播 UDP 套接字拒绝重复绑定，关闭后可重新绑定。
+
+Windows 上，TCP 刚选中的端口可能已被通配地址上的 UDP 套接字独占。`exclusive_udp_wildcard_only_retries_ephemeral_pairs` 使用 `SO_EXCLUSIVEADDRUSE` 复现 Winsock 错误 10013。Shadowsocks 监听器请求端口零时会释放 TCP 并重新选址，总共最多尝试 16 次。指定固定端口时立即返回原始错误。
 
 DIRECT 和 ShadowsocksR 的断开测试保留客户端接收端，核对旧映射的迟到报文不会进入新关联。Xray 独立互通覆盖 [28 组传输](https://github.com/blueokanna/Corduit/wiki/Performance#vlessvmess-和-trojan-互通验证)。
 
@@ -144,6 +148,20 @@ Linux 6.12.123 虚拟机运行调试版转发程序，覆盖 DIRECT、原生规�
 使用相同程序[另测 16 轮](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-25-solidtcp-repeat.jsonl)，空闲工作集和私有提交量每轮都下降，配对差中位数分别为 −40 和 −44 KiB。CPU 时间中位数为 211.5 和 218.5 ms，逐轮比较有 8 轮下降、3 轮持平、5 轮上升，配对差中位数为 −0.5 ms。两批 CPU 结果方向不一致。
 
 [QUIC](https://github.com/blueokanna/Corduit/blob/main/src/protocol/quic/transport.rs) 在接收缓冲区原地解除头保护，复用解码后的 ACK 区间。使用两字节包号时，发送端只为头保护复制密文开头的 18 字节。支持分散写入的平台一次提交受保护的包头和原密文。Salamander 和 XPlus 原地处理这两段数据。载荷认证、加密和流重组仍需要存储空间。
+
+TUIC v4/v5 和 Hysteria v1/v2 的 [UDP 接收线程](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/quic_relay/associations.rs)直接借用已解码帧中的完整回包，释放关联表锁后再调用同步回调。经通道交付的单次请求仍需要独立的载荷存储。[分片重组](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/quic_relay/fragments.rs)只保存通过校验且仍需等待其他分片的数据，补齐最后一个缺口的分片直接写入结果。测试核对切片地址，并让 255 个分片依次作为最后到达的分片，逐字节检查 65,535 字节的重组缓冲区。交付时仍按目标地址执行更小的 UDP 载荷上限。
+
+[ShadowQUIC](https://github.com/blueokanna/Corduit/blob/main/src/engine/outbound/shadowquic/udp.rs) 保留已解码的原始报文，回调直接借用两字节服务端 ID 后的载荷。单次请求原地移除 ID，再把缓冲区交给通道。启用 panic 栈展开时，TUIC、Hysteria 和 ShadowQUIC 的共享接收线程会在回调 panic 后关闭受影响的关联。测试检查另一个客户端仍能收到回包。回调同步执行，应及时返回。
+
+[分配基准](https://github.com/blueokanna/Corduit/blob/main/benches/relay/quic_datagrams.rs)在 Windows x64 上用 Rust 1.97.0 测试构建对照 `b5ea29b` 和 `8210140`。每项预热 32 次，再逐字节校验 4,096 个 IPv4 数据报。下表列出每个数据报的平均堆分配请求，包含重新分配。
+
+| 操作 | 分配次数，前 → 后 | 请求字节数，前 → 后 |
+| --- | ---: | ---: |
+| TUIC v4/v5、Hysteria v1/v2，1,024 字节完整回包 | 1 → 0 | 1,024 → 0 |
+| TUIC v5、Hysteria v1/v2，三个 800 字节分片按 2、0、1 顺序到达 | 5 → 4 | 5,088 → 4,200 |
+| TUIC v5，编码地址和 1,024 字节载荷 | 4 → 1 | 2,103 → 1,041 |
+
+回包测量从已解码的 QUIC 载荷开始，到同步回调结束，不含套接字、QUIC 解密、帧解码和关联注册。分配次数不能推算吞吐。运行 `python scripts/compare_quic_datagrams.py benches/relay/windows-x64-2026-12-25-quic-datagrams.txt` 核对[原始记录](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-25-quic-datagrams.txt)。本地具备两个提交和锁定依赖的缓存时，运行 `python scripts/compare_quic_datagrams.py --record new-run.txt` 复测。[脚本](https://github.com/blueokanna/Corduit/blob/main/scripts/compare_quic_datagrams.py)只在临时 Git 快照中加入计数器。
 
 [接收队列](https://github.com/blueokanna/Corduit/blob/main/src/protocol/quic/transport/receive.rs)直接接管解码后按序到达的 STREAM 载荷，合并相邻小块以限制队列元数据。每条流及每个握手加密级别最多保留 1,024 个不连续的乱序区间。达到上限后，重复帧和填补缺口的帧仍可处理。解码、去除重叠、压缩存储和读入应用缓冲区时仍可能复制数据。
 
@@ -197,6 +215,8 @@ Corduit 单路 TCP 下载八轮均较快，中位数为 1,358.15 对 1,126.50 Mi
 
 [四内核 TCP 复测](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-25-four-tcp.txt)沿用 `b0fa3a8` 驱动，在 Windows IPv4 回环完成 32 次测量，校验 40 GiB。Corduit 代理 CPU 八轮均低于 Concord `v0.1.1+3`，中位数分别为 694.00 和 874.80 ms/GiB。八路下载各赢四轮，Corduit 中位数低 10.85%。mihomo 的全双工吞吐八轮均高于 Corduit，sing-box 的代理 CPU 中位数最低。用 `python scripts/summarize_relay.py benches/relay/windows-x64-2026-12-25-four-tcp.txt --four-tcp` 核对顺位并复算[中位数和胜场](https://github.com/blueokanna/Corduit/wiki/Performance#四内核八轮-tcp-复测)。
 
+[新一批 32 次测量](https://github.com/blueokanna/Corduit/blob/main/benches/relay/windows-x64-2026-12-25-four-tcp-c306efd.txt)使用 Corduit `c306efd`、同版 Concord、mihomo `v1.19.36` 和 sing-box `1.14.11`。相对 Concord，代理 CPU 中位数低 23.81%，上传吞吐低 24.02%，RTT P99 高 6.06%。八路下载中位数高 19.78%，第八轮降到 1,395.60 MiB/s。两批测量的上传和八路下载结果方向相反。该 TCP 负载不经过 QUIC。[十项指标和复测命令](https://github.com/blueokanna/Corduit/wiki/Performance#c306efd-与新版对端的-tcp-对照)
+
 ### 资源回归
 
 定时器测试保留一项更早到期的任务，同时取消 10,000 项待执行任务。取消后队列中应只剩一项任务和一条截止时间索引。另有一项测试在周期定时器重新排程后取消它，检查回调捕获的状态是否释放。[定时器测试](https://github.com/blueokanna/Corduit/blob/main/src/common/timer.rs)
@@ -222,6 +242,7 @@ Linux CI 使用 Clang 和 compiler-rt 分别执行三个目标。每周任务更
 - [配置](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/profile_roundtrip.rs)检查 YAML 与 RustBinary 往返后的 `rematch`、`src` 与 `no-resolve` 的两种顺序、嵌套规则、分角色 DNS、Fake-IP 规则引用、组策略、`disable-udp`、Material Symbols 字形参数及传输选项。
 - [WebAssembly](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/wasm_transform.rs)将原始模块和变异函数体交给内核解码器。用独立的 Rust 模型核对整数表达式、内存填充、重叠复制与非对齐读取。另用 16 个槽位的函数表模型核对初始化、增长、空引用和修改后的间接调用。执行期间限制内存和指令预算，禁止宿主导入。
 - [报文](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/wire_packets.rs)比对 SOCKS 与 UoT 地址的流式和切片解码结果，检查 STUN 规范化及双栈 TCP、UDP 报文。SIP022 明文头与独立流式解析结果比对，重放窗口与包号列表逐项核对。另行比对 SSTP 流式和整帧解码结果，核对控制属性和 PPP 编解码往返。生成的报文覆盖 IPv6 原子分片、截断和负载篡改。普通 IPv6 UDP 报文必须携带非零校验和。
+- 独立数组模型核对 TUIC 和 Hysteria 的分片顺序与重组内容。两条关联各使用两个包号，输入覆盖重复序号、空分片、源地址冲突、分片总数变化和关联注销。
 
 [SolidTCP 发送队列测试](https://github.com/blueokanna/Corduit/blob/main/fuzz/fuzz_targets/solidtcp_sender.rs)按绝对偏移逐段核对发送内容与原始输入。操作序列覆盖序号回绕、累积确认、重复确认、无效确认、超时、窗口重开和 FIN。每步都会核对剩余队列容量。
 
