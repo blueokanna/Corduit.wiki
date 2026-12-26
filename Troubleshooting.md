@@ -67,8 +67,19 @@ RPC 请求体上限为 16 MiB。文件入口能省去 JSON 转义和封装开销
 **Q: DNS 走 fake-ip 后连不上？**
 fake-ip 需要 TUN/透明代理配合映射回真实 IP；纯本地代理请用 `enhanced_mode: "normal"`。
 
-**Q: 日志出现 “fake-IP address has no domain mapping; resetting connection”？**
-检查客户端是否仍在使用上一个会话缓存的 Fake-IP。映射表只在进程内保存，引擎重启或调用 `reset_fake_ip_pool` 后，旧地址可能已无法反查。未命中映射时，内核向 TCP 客户端返回 RST 并丢弃 UDP 报文。相同地址的日志每 10 秒合并一次，`suppressed` 表示合并条数。Fake-IP 应答 TTL 默认 10 秒，可通过 `fake-ip-ttl` 调整。清除客户端的旧 DNS 缓存后重新查询。
+### 日志出现 `No active Fake-IP lease` 或旧版的 `fake-IP address has no domain mapping`
+
+先核对目标地址、端口和 `tun.dns-hijack`。地址池起点及后两个地址保留给 TUN。默认网段的 `198.18.0.2` 从不分配给域名。发往该地址的 DNS 流量需要匹配拦截策略，尤其要区分 UDP 与 TCP。未命中的保留地址会被拒绝，具体信息记在 debug 日志中。
+
+普通合成地址缺少租约，常见于重启、显式重置或客户端缓存超时。启用对应协议和端口后，内核可用 HTTP 源站请求的唯一 Host 或 TLS SNI 恢复本次 TCP 连接。`Timeout` 表示等待首包数据超时，`NoHostname` 表示没有可用域名。恢复结果不会写入共享地址池。新 UDP 关联必须有有效租约，已有 UDP 关联只能在原四元组仍有效且地址未分给其他域名时沿用原域名。
+
+`reset_fake_ip_pool` 立即清除反查映射，已通过 DNS 发出的地址在应答 TTL 到期前保留给旧缓存。此保护只在当前地址池内有效。TUN 每次新建地址池时随机选择分配起点，降低重启后与旧缓存冲突的概率。重启后仍需让客户端重新查询 DNS。地址池已满时，新的 A 查询返回 `SERVFAIL`。频繁重置小地址池会加剧这个问题。默认应答 TTL 为 10 秒。
+
+### 出现 Network is unreachable 和 TUN connection budget exhausted
+
+Android 的 `os error 101` 表示系统报告出站网络不可达。先核对故障时间点的物理网络、节点地址族、默认路由及 VPN 套接字保护结果。日志中的策略组名称只能说明所选路径。`198.18.0.x` 是常用 Fake-IP 地址，单凭地址无法判断映射是否异常。
+
+`2048 live` 表示进程内 TUN 代理连接数已达上限。嗅探流程可能先确认本地 SOCKS5 连接再拨号。若此时出站失败，内核会复位对应的 TCP 流并释放名额，无需等客户端发送 FIN。观察 `suppressed` 和活动连接数能区分短时间重试与长期占用。网络恢复后若仍持续满额，按目标和连接时长检查真实并发及未关闭的流。
 
 ### 代理已建立 TCP 连接，随后收到 EOF
 

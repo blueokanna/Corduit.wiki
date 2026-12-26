@@ -2,7 +2,7 @@
 
 [简体中文](https://github.com/blueokanna/Corduit/wiki/Home) · [Profiles, WASM and WebDAV](https://github.com/blueokanna/Corduit/wiki/Profile-Workflows) · [Integration tests](https://github.com/blueokanna/Corduit/wiki/Verification) · [Source and build options](https://github.com/blueokanna/Corduit/blob/main/README.md) · [Release API](https://docs.rs/corduit)
 
-This guide covers the 0.4.9 source tree. The host application owns the network service, user authorization and shutdown. Check the version in the application's `Cargo.lock` and the features for the target that will actually run it.
+This guide covers the 0.5.0 source tree. The host application owns the network service, user authorization and shutdown. Check the version in the application's `Cargo.lock` and the features for the target that will actually run it.
 
 ## First run
 
